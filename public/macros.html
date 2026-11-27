@@ -376,6 +376,231 @@ h1 {
   color: #ffffff;
 }
 
+/* Profile button in topbar */
+.profile-btn {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--card-elevated);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  z-index: 10;
+}
+.profile-btn:hover, .profile-btn:active {
+  background: var(--fill);
+  border-color: rgba(255,255,255,0.2);
+}
+.profile-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+}
+
+/* Profile modal/sheet */
+.profile-sheet {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.profile-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.profile-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.2;
+}
+.profile-subtitle {
+  font-size: 13px;
+  color: var(--mut);
+  margin-top: 4px;
+}
+.profile-close {
+  background: var(--card-elevated);
+  border: 1px solid var(--line);
+  color: #fff;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+.profile-close:hover, .profile-close:active {
+  background: var(--fill);
+}
+
+/* Auth forms */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-form label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.auth-form input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: #fff;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.auth-form input:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+.auth-form .btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.auth-form .btn-row button {
+  flex: 1;
+}
+.auth-switch {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.auth-switch button {
+  background: none;
+  border: 0;
+  color: var(--acc);
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth-error {
+  color: #ff453a;
+  font-size: 13px;
+  text-align: center;
+  min-height: 18px;
+}
+
+/* Authenticated profile view */
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.profile-field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.profile-field input {
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: #fff;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+.profile-field input:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+.profile-field .unit {
+  font-size: 12px;
+  color: var(--mut);
+  text-align: center;
+}
+.profile-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.profile-actions button {
+  flex: 1;
+}
+.profile-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 8px 0 16px;
+}
+.profile-danger {
+  background: rgba(255,69,58,0.15) !important;
+  border-color: #ff453a !important;
+  color: #ff453a !important;
+}
+
+/* Weight chart in profile */
+.weight-chart-card {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  border: 0.5px solid var(--line);
+}
+.weight-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.weight-stat {
+  text-align: center;
+  padding: 12px;
+  background: var(--card-elevated);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.weight-stat-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--acc);
+  line-height: 1.2;
+}
+.weight-stat-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-top: 4px;
+}
+.weight-stat-change {
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.weight-stat-change.positive {
+  color: #ff453a;
+}
+.weight-stat-change.negative {
+  color: var(--acc);
+}
+
 /* Apple Neon FAB button */
 .fab {
   position: fixed;
@@ -844,16 +1069,16 @@ input:focus, textarea:focus {
 </style>
 </head>
 <body>
-<!-- VERSION_TRACKER: v1.22 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
+<!-- VERSION_TRACKER: v1.23 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
-<div class="topbar" id="topbar"><span id="tbt">Today</span></div>
+<div class="topbar" id="topbar"><span id="tbt">Today</span><button id="profileBtn" class="profile-btn" onclick="openProfile()" aria-label="Profile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button></div>
 <div class="tabs" id="tabs"><i class="pill" id="pill"></i><button id="tb-today" onclick="setTab('today')"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-1.99-.99-3-1.5-4-.5 1-1.5 1.5-2 1.5-.83 0-1.5-.67-1.5-1.5 0-1.5 1.5-3 2.5-4C8.5 8 5 11 5 15a7 7 0 1 0 14 0c0-5.25-4.5-9-6.5-12.5-1.5 3.5-4 8-4 12z"/></svg>Today</button><button id="tb-cal" onclick="setTab('cal')"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>Calendar</button><button id="tb-gym" onclick="setTab('gym')"><svg viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1a2 2 0 0 0-2.83 0l-1.17 1.17a2 2 0 0 1-2.83 0l-3.17-3.17a2 2 0 0 1 0-2.83l1.17-1.17a2 2 0 0 0 0-2.83L11 8"/><path d="m3 3 1 1a2 2 0 0 0 2.83 0l1.17-1.17a2 2 0 0 1 2.83 0l3.17 3.17a2 2 0 0 1 0 2.83l-1.17 1.17a2 2 0 0 0 0 2.83L13 16"/></svg>Gym</button></div>
 <div id="modal"></div>
 <script>
 var GOAL={c:2000,p:100,cb:275,f:56};
 var TZ='Europe/Zagreb';
 function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date())}
-var S={pw:{},sample:null,lim:null,pre:null,scan:{blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null},tab:'today',view:today(),cal:today().slice(0,7),months:{},meals:[],goals:GOAL,sheet:null,db:null,uid:null,gym:{},gymOpen:{},gymHistory:{},includeBurned:(function(){try{var v=localStorage.getItem('cal_include_burned');return v===null?true:v==='1'}catch(e){return true}})(),ringsMerged:(function(){try{return localStorage.getItem('rings_merged')==='1'}catch(e){return false}})()};
+var S={pw:{},sample:null,lim:null,pre:null,scan:{blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null},tab:'today',view:today(),cal:today().slice(0,7),months:{},meals:[],goals:GOAL,sheet:null,db:null,uid:null,gym:{},gymOpen:{},gymHistory:{},includeBurned:(function(){try{var v=localStorage.getItem('cal_include_burned');return v===null?true:v==='1'}catch(e){return true}})(),ringsMerged:(function(){try{return localStorage.getItem('rings_merged')==='1'}catch(e){return false}})(),auth:{user:null,profile:null,loading:true}};
 var FBEOD_CAL = 430;
 var GYM_ALIASES = {
   'sagital-plane-pulldown': ['lat-pulldown', 'close-grip-row-one-arm-'],
@@ -1025,7 +1250,7 @@ function render(){
     h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
-    h+='<div class="today-version">Tracker v1.22</div>';
+    h+='<div class="today-version">Tracker v1.23</div>';
     h+='<button class="fab" onclick="openSheet()" aria-label="Add meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>';
   }else if(S.tab==='gym'){
     var td = today();
@@ -1736,7 +1961,7 @@ var last=today();
 setInterval(function(){var t=today();if(t!==last){last=t;S.view=t;S.cal=t.slice(0,7);loadAll().then(function(){if(!S.sheet)render()})}},20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){var t=today();last=t;loadAll().then(function(){if(!S.sheet)render()})}});
 /* Auto-update checker: detektira noviju verziju na Vercelu i osvjezava PWA */
-var CURRENT_VERSION = 'v1.22';
+var CURRENT_VERSION = 'v1.23';
 async function checkForAppUpdates(){
   try {
     var res = await fetch('/macros.html?_check=' + Date.now(), { cache: 'no-store' });
@@ -1755,7 +1980,480 @@ document.addEventListener('visibilitychange', function(){
 });
 setInterval(checkForAppUpdates, 60000); // provjerava svake minute
 
-init();
+/* ==================== AUTH & PROFILE SYSTEM ==================== */
+
+// Auth API wrapper functions
+async function authRequest(action, body) {
+  var url = '/api/auth?action=' + encodeURIComponent(action);
+  var options = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body || {})
+  };
+  if (action === 'me') {
+    url = '/api/auth?action=me';
+    options.method = 'GET';
+    delete options.body;
+  }
+  var res = await fetch(url, options);
+  var data = await res.json().catch(function() { return {}; });
+  if (!res.ok) throw new Error(data.error || 'Auth error');
+  return data;
+}
+
+async function authRegister(username, password) {
+  return authRequest('register', { username: username, password: password });
+}
+async function authLogin(username, password) {
+  return authRequest('login', { username: username, password: password });
+}
+async function authLogout() {
+  return authRequest('logout');
+}
+async function authMe() {
+  return authRequest('me');
+}
+async function authUpdateProfile(profile) {
+  return authRequest('update-profile', { profile: profile });
+}
+async function authAddWeight(weight, date) {
+  return authRequest('add-weight', { weight: weight, date: date });
+}
+
+// Check auth status on init
+async function checkAuth() {
+  try {
+    var data = await authMe();
+    if (data.user) {
+      S.auth.user = data.user.username;
+      S.auth.profile = data.user.profile || { height: null, weight: null, weightGoal: null, weightHistory: [] };
+    }
+  } catch (e) {
+    S.auth.user = null;
+    S.auth.profile = null;
+  } finally {
+    S.auth.loading = false;
+  }
+  render();
+}
+
+// Open profile modal
+function openProfile() {
+  S.sheet = { mode: 'profile' };
+  drawProfileSheet();
+}
+
+function drawProfileSheet() {
+  var h = '';
+
+  if (S.auth.loading) {
+    h = '<div style="text-align:center;padding:40px"><div style="font-size:14px;color:var(--mut)">Loading…</div></div>';
+  } else if (!S.auth.user) {
+    // Not logged in - show login/register forms
+    h = drawAuthForms();
+  } else {
+    // Logged in - show profile view
+    h = drawProfileView();
+  }
+
+  var sheetHtml = '<div class="sheet profile-sheet" id="sh" style="max-height:85vh;overflow-y:auto">' + h + '</div>';
+  $('modal').innerHTML = '<div class="ov" onclick="if(event.target===this)closeSheet()">' + sheetHtml + '</div>';
+}
+
+function drawAuthForms() {
+  var isLogin = S.sheet.authMode === 'login';
+  var err = S.sheet.authError || '';
+
+  return '<div class="auth-form">' +
+    '<div class="profile-header">' +
+      '<div>' +
+        '<div class="profile-title">' + (isLogin ? 'Welcome back' : 'Create account') + '</div>' +
+        '<div class="profile-subtitle">' + (isLogin ? 'Sign in to sync your data' : 'Start tracking your fitness journey') + '</div>' +
+      '</div>' +
+      '<button class="profile-close" onclick="closeSheet()">✕</button>' +
+    '</div>' +
+    (err ? '<div class="auth-error">' + esc(err) + '</div>' : '') +
+    '<label>Username</label>' +
+    '<input type="text" id="authUser" placeholder="Enter username" autocomplete="username" value="">' +
+    '<label>Password</label>' +
+    '<input type="password" id="authPass" placeholder="Enter password" autocomplete="' + (isLogin ? 'current-password' : 'new-password') + '">' +
+    '<div class="btn-row">' +
+      '<button class="btn" onclick="' + (isLogin ? 'doLogin()' : 'doRegister()') + '">' + (isLogin ? 'Sign in' : 'Create account') + '</button>' +
+      '<button class="btn g2" onclick="switchAuthMode()">Cancel</button>' +
+    '</div>' +
+    '<div class="auth-switch">' +
+      (isLogin ? "Don't have an account? " : 'Already have an account? ') +
+      '<button onclick="switchAuthMode()">' + (isLogin ? 'Sign up' : 'Sign in') + '</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function drawProfileView() {
+  var p = S.auth.profile || {};
+  var h = p.height || '';
+  var w = p.weight || '';
+  var wg = p.weightGoal || '';
+  var wh = p.weightHistory || [];
+
+  // Calculate weight stats
+  var stats = calculateWeightStats(wh);
+
+  // Generate weight chart SVG
+  var chartSvg = generateWeightChartSvg(wh);
+
+  return '<div class="profile-info">' +
+    '<div class="profile-header">' +
+      '<div>' +
+        '<div class="profile-title">' + esc(S.auth.user) + '</div>' +
+        '<div class="profile-subtitle">Manage your profile & weight tracking</div>' +
+      '</div>' +
+      '<button class="profile-close" onclick="closeSheet()">✕</button>' +
+    '</div>' +
+
+    '<div class="profile-field">' +
+      '<label>Height (cm)</label>' +
+      '<input type="number" id="profHeight" step="1" min="50" max="250" value="' + esc(h) + '" placeholder="e.g. 180">' +
+      '<span class="unit">centimeters</span>' +
+    '</div>' +
+    '<div class="profile-field">' +
+      '<label>Current Weight (kg)</label>' +
+      '<input type="number" id="profWeight" step="0.1" min="30" max="300" value="' + esc(w) + '" placeholder="e.g. 80.5">' +
+      '<span class="unit">kilograms</span>' +
+    '</div>' +
+    '<div class="profile-field">' +
+      '<label>Weight Goal (kg)</label>' +
+      '<input type="number" id="profWeightGoal" step="0.1" min="30" max="300" value="' + esc(wg) + '" placeholder="e.g. 75.0">' +
+      '<span class="unit">target weight</span>' +
+    '</div>' +
+
+    '<div class="profile-actions">' +
+      '<button class="btn" onclick="saveProfile()">Save Profile</button>' +
+      '<button class="btn g2" onclick="addWeightEntry()">+ Add Weight Entry</button>' +
+    '</div>' +
+
+    '<div class="profile-divider"></div>' +
+
+    '<div class="weight-chart-card">' +
+      '<div style="font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">Weight Progress</div>' +
+
+      // Weight stats cards
+      '<div class="weight-stats">' +
+        '<div class="weight-stat">' +
+          '<div class="weight-stat-value">' + (stats.current ? stats.current + ' kg' : '—') + '</div>' +
+          '<div class="weight-stat-label">Current</div>' +
+        '</div>' +
+        '<div class="weight-stat">' +
+          '<div class="weight-stat-value">' + (stats.avg7 !== null ? stats.avg7 + ' kg' : '—') + '</div>' +
+          '<div class="weight-stat-label">7-Day Avg</div>' +
+        '</div>' +
+        '<div class="weight-stat">' +
+          '<div class="weight-stat-value ' + (stats.wowChange > 0 ? 'positive' : (stats.wowChange < 0 ? 'negative' : '')) + '">' +
+            (stats.wowChange !== null ? (stats.wowChange > 0 ? '+' : '') + stats.wowChange.toFixed(1) + '%' : '—') +
+          '</div>' +
+          '<div class="weight-stat-label">Week over Week</div>' +
+        '</div>' +
+      '</div>' +
+
+      // Weight chart
+      '<div style="height:200px;overflow-x:auto">' + chartSvg + '</div>' +
+
+      // Weight history list
+      (wh.length ?
+        '<div style="margin-top:16px">' +
+          '<div style="font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">History (' + wh.length + ' entries)</div>' +
+          '<div style="max-height:200px;overflow-y:auto">' +
+            wh.slice().reverse().map(function(e) {
+              return '<div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--card-elevated);border-radius:10px;margin-bottom:6px;border:0.5px solid var(--line)">' +
+                '<span style="font-weight:600">' + esc(e.date) + '</span>' +
+                '<span style="font-size:16px;font-weight:700;color:var(--acc)">' + esc(e.weight) + ' kg</span>' +
+                '<button onclick="deleteWeightEntry("' + esc(e.date) + '")" style="background:none;border:none;color:var(--mut);font-size:18px;cursor:pointer;padding:0 4px" aria-label="Delete">✕</button>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      :
+        '<div style="text-align:center;padding:20px;color:var(--mut);font-size:14px">No weight entries yet. Tap "+ Add Weight Entry" to start tracking.</div>'
+      ) +
+    '</div>' +
+
+    '<div class="profile-divider"></div>' +
+    '<div class="profile-actions">' +
+      '<button class="btn profile-danger" onclick="doLogout()">Sign Out</button>' +
+      '<button class="btn g2" onclick="closeSheet()">Close</button>' +
+    '</div>' +
+  '</div>';
+}
+
+// Weight stats calculations
+function calculateWeightStats(history) {
+  if (!history || history.length === 0) {
+    return { current: null, avg7: null, wowChange: null };
+  }
+
+  // Sort by date ascending
+  var sorted = history.slice().sort(function(a, b) {
+    return a.date.localeCompare(b.date);
+  });
+
+  var current = sorted[sorted.length - 1].weight;
+
+  // 7-day average
+  var today = new Date();
+  var sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setDate(today.getDate() - 6);
+  var sevenDaysAgoStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(sevenDaysAgo);
+
+  var last7 = sorted.filter(function(e) { return e.date >= sevenDaysAgoStr; });
+  var avg7 = null;
+  if (last7.length > 0) {
+    var sum = last7.reduce(function(acc, e) { return acc + e.weight; }, 0);
+    avg7 = Math.round((sum / last7.length) * 10) / 10;
+  }
+
+  // Week-over-week change (compare last 7 days avg vs previous 7 days avg)
+  var wowChange = null;
+  if (last7.length >= 3) { // Need at least some data
+    var fourteenDaysAgo = new Date(today);
+    fourteenDaysAgo.setDate(today.getDate() - 13);
+    var fourteenDaysAgoStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(fourteenDaysAgo);
+
+    var prev7 = sorted.filter(function(e) {
+      return e.date >= fourteenDaysAgoStr && e.date < sevenDaysAgoStr;
+    });
+
+    if (prev7.length >= 3) {
+      var prevSum = prev7.reduce(function(acc, e) { return acc + e.weight; }, 0);
+      var prevAvg = prevSum / prev7.length;
+      var currAvg = sum / last7.length;
+      wowChange = Math.round(((currAvg - prevAvg) / prevAvg) * 1000) / 10; // 1 decimal
+    }
+  }
+
+  return { current: current, avg7: avg7, wowChange: wowChange };
+}
+
+// Generate weight chart SVG (similar to gym exercise chart)
+function generateWeightChartSvg(history) {
+  if (!history || history.length === 0) {
+    return '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:var(--mut)">No data to display</div>';
+  }
+
+  var sorted = history.slice().sort(function(a, b) {
+    return a.date.localeCompare(b.date);
+  });
+
+  // Get last 8 weeks of data (or all if less)
+  var today = new Date();
+  var eightWeeksAgo = new Date(today);
+  eightWeeksAgo.setDate(today.getDate() - 56);
+  var eightWeeksAgoStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(eightWeeksAgo);
+
+  var recent = sorted.filter(function(e) { return e.date >= eightWeeksAgoStr; });
+  if (recent.length === 0) recent = sorted.slice(-8);
+
+  // Group by week (Monday)
+  var weekMap = {};
+  recent.forEach(function(e) {
+    var d = new Date(e.date + 'T12:00:00');
+    var day = d.getDay();
+    var diff = (day === 0 ? -6 : 1) - day; // Monday = 1
+    var monday = new Date(d);
+    monday.setDate(d.getDate() + diff);
+    var monStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(monday);
+    if (!weekMap[monStr] || new Date(e.date) > new Date(weekMap[monStr].date)) {
+      weekMap[monStr] = e;
+    }
+  });
+
+  var weeks = Object.keys(weekMap).sort();
+  if (weeks.length === 0) weeks = [sorted[sorted.length - 1].date.slice(0, 10)];
+
+  // Limit to 8 weeks
+  if (weeks.length > 8) weeks = weeks.slice(-8);
+
+  var points = weeks.map(function(w, i) {
+    var label = (i === weeks.length - 1) ? 'This wk' : (i === weeks.length - 2 ? 'Last wk' : 'W-' + (weeks.length - 1 - i));
+    return { label: label, week: w, weight: weekMap[w].weight };
+  });
+
+  var minW = 9999, maxW = 0;
+  points.forEach(function(p) {
+    if (p.weight < minW) minW = p.weight;
+    if (p.weight > maxW) maxW = p.weight;
+  });
+  if (minW === 9999) minW = 0;
+  if (maxW === 0) maxW = 100;
+  var rangeW = Math.max(5, maxW - minW);
+
+  var padTop = 15, padBottom = 30, padLeft = 40, padRight = 20;
+  var svgW = 320, svgH = 180;
+  var plotW = svgW - padLeft - padRight;
+  var plotH = svgH - padTop - padBottom;
+
+  function getY(val) {
+    return padTop + plotH * (1 - ((val - minW) / (rangeW * 1.25 || 1)));
+  }
+
+  var coords = points.map(function(p, i) {
+    var x = points.length === 1 ? (padLeft + plotW / 2) : (padLeft + (i / (points.length - 1)) * plotW);
+    var y = getY(p.weight);
+    return { x: x, y: y, p: p };
+  });
+
+  var polyStr = coords.map(function(c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); }).join(' ');
+  var dotsSvg = coords.map(function(c, i) {
+    var isLast = i === coords.length - 1;
+    return '<g>' +
+      '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (isLast ? 6 : 4) + '" fill="' + (isLast ? '#ffffff' : 'var(--acc)') + '" stroke="#000000" stroke-width="2"/>' +
+      '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 8).toFixed(1) + '" font-size="9" font-weight="700" fill="' + (isLast ? '#ffffff' : 'var(--acc)') + '" text-anchor="middle">' + c.p.weight + '</text>' +
+      '<text x="' + c.x.toFixed(1) + '" y="' + (svgH - 8) + '" font-size="9" fill="rgba(255,255,255,0.45)" text-anchor="middle">' + c.p.label + '</text>' +
+    '</g>';
+  }).join('');
+
+  var svgHtml = '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;height:100%;overflow:visible">' +
+    '<line x1="' + padLeft + '" y1="' + (padTop + plotH) + '" x2="' + (svgW - padRight) + '" y2="' + (padTop + plotH) + '" stroke="#2c2c2e" stroke-width="1"/>' +
+    '<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="' + polyStr + '"/>' +
+    dotsSvg +
+  '</svg>';
+
+  return svgHtml;
+}
+
+// Auth action handlers
+async function doLogin() {
+  var user = $('authUser').value.trim();
+  var pass = $('authPass').value;
+  if (!user || !pass) {
+    S.sheet.authError = 'Please enter username and password';
+    drawProfileSheet();
+    return;
+  }
+  S.sheet.authError = '';
+  try {
+    var data = await authLogin(user, pass);
+    S.auth.user = data.user.username;
+    S.auth.profile = data.user.profile;
+    S.sheet = { mode: 'profile' };
+    drawProfileSheet();
+  } catch (e) {
+    S.sheet.authError = e.message;
+    drawProfileSheet();
+  }
+}
+
+async function doRegister() {
+  var user = $('authUser').value.trim();
+  var pass = $('authPass').value;
+  if (!user || !pass) {
+    S.sheet.authError = 'Please enter username and password';
+    drawProfileSheet();
+    return;
+  }
+  if (pass.length < 6) {
+    S.sheet.authError = 'Password must be at least 6 characters';
+    drawProfileSheet();
+    return;
+  }
+  S.sheet.authError = '';
+  try {
+    var data = await authRegister(user, pass);
+    S.auth.user = data.user.username;
+    S.auth.profile = data.user.profile;
+    S.sheet = { mode: 'profile' };
+    drawProfileSheet();
+  } catch (e) {
+    S.sheet.authError = e.message;
+    drawProfileSheet();
+  }
+}
+
+function switchAuthMode() {
+  S.sheet.authMode = S.sheet.authMode === 'login' ? 'register' : 'login';
+  S.sheet.authError = '';
+  drawProfileSheet();
+}
+
+async function saveProfile() {
+  var height = num($('profHeight').value);
+  var weight = num($('profWeight').value);
+  var weightGoal = num($('profWeightGoal').value);
+
+  var profile = {
+    height: height || null,
+    weight: weight || null,
+    weightGoal: weightGoal || null,
+    weightHistory: S.auth.profile.weightHistory || []
+  };
+
+  try {
+    var data = await authUpdateProfile(profile);
+    S.auth.profile = data.profile;
+    drawProfileSheet();
+  } catch (e) {
+    alert('Failed to save: ' + e.message);
+  }
+}
+
+async function addWeightEntry() {
+  var weight = num($('profWeight').value);
+  if (!weight) {
+    alert('Please enter a weight first');
+    return;
+  }
+
+  var date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
+
+  try {
+    var data = await authAddWeight(weight, date);
+    S.auth.profile = data.profile;
+    drawProfileSheet();
+  } catch (e) {
+    alert('Failed to add weight: ' + e.message);
+  }
+}
+
+async function deleteWeightEntry(date) {
+  if (!confirm('Delete weight entry for ' + date + '?')) return;
+
+  var history = S.auth.profile.weightHistory || [];
+  history = history.filter(function(e) { return e.date !== date; });
+
+  var profile = { ...S.auth.profile, weightHistory: history };
+  try {
+    var data = await authUpdateProfile(profile);
+    S.auth.profile = data.profile;
+    drawProfileSheet();
+  } catch (e) {
+    alert('Failed to delete: ' + e.message);
+  }
+}
+
+async function doLogout() {
+  try {
+    await authLogout();
+    S.auth.user = null;
+    S.auth.profile = null;
+    S.sheet = { mode: 'profile', authMode: 'login' };
+    drawProfileSheet();
+  } catch (e) {
+    alert('Logout failed: ' + e.message);
+  }
+}
+
+/* ==================== INIT & VERSION ==================== */
+
+// Version badge for auto-update checker
+var versionBadgeHtml = '<div id="versionBadge" style="display:none">v1.23</div>';
+document.body.insertAdjacentHTML('beforeend', versionBadgeHtml);
+
+async function init(){
+  render();
+  S.sample=AISample;S.lim={images:true};
+  await loadAll();
+  await checkAuth();
+  if(!S.sheet)render();
+}
 </script>
 </body>
 </html>
