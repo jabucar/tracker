@@ -46,6 +46,48 @@ html {
   scroll-padding-top: env(safe-area-inset-top, 0px);
   background: #000000;
 }
+
+/* Loading screen */
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.5s ease;
+}
+.loading-logo {
+  font-size: 40px;
+  font-weight: 800;
+  margin-bottom: 20px;
+}
+.loading-bar-bg {
+  width: 200px;
+  height: 6px;
+  background: #2c2c2e;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.loading-bar-fg {
+  height: 100%;
+  background: var(--acc);
+  width: 0%;
+  transition: width 0.3s ease;
+}
+.loading-continue {
+  margin-top: 20px;
+  display: none;
+  background: var(--acc);
+  color: #000;
+  border: none;
+  padding: 12px 30px;
+  border-radius: 999px;
+  font-weight: 700;
+  cursor: pointer;
+}
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -844,6 +886,13 @@ input:focus, textarea:focus {
 </style>
 </head>
 <body>
+<div id="loading-screen">
+  <div class="loading-logo">Macros</div>
+  <div class="loading-bar-bg">
+    <div class="loading-bar-fg" id="loading-bar-fg"></div>
+  </div>
+  <button class="loading-continue" id="loading-continue" onclick="hideLoadingScreen()">Continue</button>
+</div>
 <!-- VERSION_TRACKER: v1.22 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
 <div class="topbar" id="topbar"><span id="tbt">Today</span></div>
@@ -1723,11 +1772,23 @@ var AISample={
     return d;
   }
 };
+async function hideLoadingScreen(){
+  var ls = document.getElementById('loading-screen');
+  if (ls) {
+    ls.style.opacity = '0';
+    setTimeout(function(){ ls.style.display = 'none'; }, 500);
+  }
+}
+
 async function init(){
-  render();
   S.sample=AISample;S.lim={images:true};
+  var bar = document.getElementById('loading-bar-fg');
+  if (bar) bar.style.width = '30%';
   await loadAll();
-  if(!S.sheet)render();
+  if (bar) bar.style.width = '100%';
+  if (!S.sheet) render();
+  var btn = document.getElementById('loading-continue');
+  if (btn) btn.style.display = 'block';
 }
 window.addEventListener('scroll',function(){$('topbar').classList.toggle('on',window.scrollY>50)},{passive:true});
 function makeIcon(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#5be584');g.addColorStop(1,'#1fa64a');x.fillStyle=g;x.fillRect(0,0,180,180);x.lineWidth=16;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(90,90,44,0,7);x.stroke();x.strokeStyle='#fff';x.beginPath();x.arc(90,90,44,-Math.PI/2,Math.PI*0.9);x.stroke();var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}}
