@@ -844,6 +844,29 @@ input:focus, textarea:focus {
 </style>
 </head>
 <body>
+<div id="passcode-screen" style="position:fixed;inset:0;background:#000;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center">
+  <div style="font-size:24px;font-weight:700;margin-bottom:30px">Enter Passcode</div>
+  <div id="passcode-dots" style="display:flex;gap:16px;margin-bottom:40px">
+    <div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>
+    <div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>
+    <div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>
+    <div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,80px);gap:16px">
+    <button onclick="passkeyPress('1')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">1</button>
+    <button onclick="passkeyPress('2')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">2</button>
+    <button onclick="passkeyPress('3')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">3</button>
+    <button onclick="passkeyPress('4')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">4</button>
+    <button onclick="passkeyPress('5')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">5</button>
+    <button onclick="passkeyPress('6')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">6</button>
+    <button onclick="passkeyPress('7')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">7</button>
+    <button onclick="passkeyPress('8')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">8</button>
+    <button onclick="passkeyPress('9')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">9</button>
+    <div></div>
+    <button onclick="passkeyPress('0')" style="width:80px;height:80px;border-radius:50%;background:#1c1c1e;border:none;color:#fff;font-size:28px;font-weight:600;cursor:pointer">0</button>
+    <button onclick="passkeyDelete()" style="width:80px;height:80px;border-radius:50%;background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer">⌫</button>
+  </div>
+</div>
 <!-- VERSION_TRACKER: v1.22 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
 <div class="topbar" id="topbar"><span id="tbt">Today</span></div>
@@ -1723,6 +1746,28 @@ var AISample={
     return d;
   }
 };
+var passcodeInput='';
+function passkeyPress(d){
+  if(passcodeInput.length>=4) return;
+  passcodeInput+=d;
+  updatePasscodeDots();
+  if(passcodeInput.length===4){
+    if(passcodeInput==='1875'){
+      document.getElementById('passcode-screen').style.display='none';
+      passcodeInput='';
+    } else {
+      setTimeout(function(){ passcodeInput=''; updatePasscodeDots(); }, 300);
+    }
+  }
+}
+function passkeyDelete(){
+  passcodeInput=passcodeInput.slice(0,-1);
+  updatePasscodeDots();
+}
+function updatePasscodeDots(){
+  var dots=document.querySelectorAll('#passcode-dots div');
+  dots.forEach(function(dot,i){ dot.style.background = i<passcodeInput.length ? '#fff' : '#3a3a3c'; });
+}
 async function init(){
   render();
   S.sample=AISample;S.lim={images:true};
