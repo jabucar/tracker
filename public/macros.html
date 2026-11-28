@@ -309,12 +309,9 @@ h1 {
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   border-bottom: 0.5px solid var(--line);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s;
-}
-.topbar.on {
   opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.25s;
 }
 
 .tabs {
@@ -869,7 +866,7 @@ input:focus, textarea:focus {
 </div>
 <!-- VERSION_TRACKER: v1.22 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
-<div class="topbar" id="topbar"><span id="tbt">Today</span></div>
+<div class="topbar" id="topbar"><span id="tbt">Today</span><button id="profile-btn" onclick="openProfile()" style="position:absolute;right:14px;bottom:12px;width:32px;height:32px;border-radius:50%;background:#2c2c2e;border:none;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center">J</button></div>
 <div class="tabs" id="tabs"><i class="pill" id="pill"></i><button id="tb-today" onclick="setTab('today')"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-1.99-.99-3-1.5-4-.5 1-1.5 1.5-2 1.5-.83 0-1.5-.67-1.5-1.5 0-1.5 1.5-3 2.5-4C8.5 8 5 11 5 15a7 7 0 1 0 14 0c0-5.25-4.5-9-6.5-12.5-1.5 3.5-4 8-4 12z"/></svg>Today</button><button id="tb-cal" onclick="setTab('cal')"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>Calendar</button><button id="tb-gym" onclick="setTab('gym')"><svg viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1a2 2 0 0 0-2.83 0l-1.17 1.17a2 2 0 0 1-2.83 0l-3.17-3.17a2 2 0 0 1 0-2.83l1.17-1.17a2 2 0 0 0 0-2.83L11 8"/><path d="m3 3 1 1a2 2 0 0 0 2.83 0l1.17-1.17a2 2 0 0 1 2.83 0l3.17 3.17a2 2 0 0 1 0 2.83l-1.17 1.17a2 2 0 0 0 0 2.83L13 16"/></svg>Gym</button></div>
 <div id="modal"></div>
 <script>
@@ -1768,11 +1765,23 @@ function updatePasscodeDots(){
   var dots=document.querySelectorAll('#passcode-dots div');
   dots.forEach(function(dot,i){ dot.style.background = i<passcodeInput.length ? '#fff' : '#3a3a3c'; });
 }
-async function init(){
-  render();
-  S.sample=AISample;S.lim={images:true};
-  await loadAll();
-  if(!S.sheet)render();
+async function openProfile(){
+  var h='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+
+    '<div class="seg" style="margin-bottom:20px"><span style="flex:1;text-align:center;font-weight:700;font-size:16px">Profile & Weight</span></div>'+
+    '<div style="margin-bottom:20px"><label style="font-size:12px;color:var(--mut)">Weight (kg)</label><input id="prof-weight" type="number" step="0.1" placeholder="70.0" style="width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff;margin-top:6px"></div>'+
+    '<button onclick="saveWeight()" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--acc);color:#000;font-weight:700;margin-bottom:10px">Save Weight</button>'+
+    '<div id="prof-err" style="color:#ff453a;margin-top:10px;text-align:center;font-size:13px"></div>'+
+  '</div></div>';
+  $('modal').innerHTML=h;S.sheet='profile';
+}
+async function saveWeight(){
+  var w=parseFloat(document.getElementById('prof-weight').value);
+  if(!w){document.getElementById('prof-err').textContent='Invalid weight';return;}
+  var h=S.weightHistory||[];
+  h.push({d:new Date().toISOString(),w:w});
+  S.weightHistory=h;
+  await save('weight',{history:h});
+  document.getElementById('prof-err').textContent='Saved!';
 }
 window.addEventListener('scroll',function(){$('topbar').classList.toggle('on',window.scrollY>50)},{passive:true});
 function makeIcon(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#5be584');g.addColorStop(1,'#1fa64a');x.fillStyle=g;x.fillRect(0,0,180,180);x.lineWidth=16;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(90,90,44,0,7);x.stroke();x.strokeStyle='#fff';x.beginPath();x.arc(90,90,44,-Math.PI/2,Math.PI*0.9);x.stroke();var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}}
