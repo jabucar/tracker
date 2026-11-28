@@ -46,48 +46,6 @@ html {
   scroll-padding-top: env(safe-area-inset-top, 0px);
   background: #000000;
 }
-
-/* Loading screen */
-#loading-screen {
-  position: fixed;
-  inset: 0;
-  background: #000000;
-  z-index: 100;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.5s ease;
-}
-.loading-logo {
-  font-size: 40px;
-  font-weight: 800;
-  margin-bottom: 20px;
-}
-.loading-bar-bg {
-  width: 200px;
-  height: 6px;
-  background: #2c2c2e;
-  border-radius: 3px;
-  overflow: hidden;
-}
-.loading-bar-fg {
-  height: 100%;
-  background: var(--acc);
-  width: 0%;
-  transition: width 0.3s ease;
-}
-.loading-continue {
-  margin-top: 20px;
-  display: none;
-  background: var(--acc);
-  color: #000;
-  border: none;
-  padding: 12px 30px;
-  border-radius: 999px;
-  font-weight: 700;
-  cursor: pointer;
-}
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -886,17 +844,7 @@ input:focus, textarea:focus {
 </style>
 </head>
 <body>
-<div id="login-screen" style="display:none;position:fixed;inset:0;background:#000;z-index:99;flex-direction:column;align-items:center;justify-content:center;padding:20px">
-  <div style="width:100%;max-width:320px">
-    <div style="font-size:32px;font-weight:800;margin-bottom:20px;text-align:center">Macros</div>
-    <input id="login-user" placeholder="Username" style="width:100%;padding:12px;margin-bottom:10px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff">
-    <input id="login-pass" type="password" placeholder="Password" style="width:100%;padding:12px;margin-bottom:10px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff">
-    <button onclick="doLogin()" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--acc);color:#000;font-weight:700;margin-bottom:10px">Login</button>
-    <button onclick="doRegister()" style="width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:transparent;color:#fff;font-weight:600">Register</button>
-    <div id="login-err" style="color:#ff453a;margin-top:10px;text-align:center;font-size:13px"></div>
-  </div>
-</div>
-<!-- VERSION_TRACKER: v1.24 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
+<!-- VERSION_TRACKER: v1.22 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
 <div class="topbar" id="topbar"><span id="tbt">Today</span></div>
 <div class="tabs" id="tabs"><i class="pill" id="pill"></i><button id="tb-today" onclick="setTab('today')"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-1.99-.99-3-1.5-4-.5 1-1.5 1.5-2 1.5-.83 0-1.5-.67-1.5-1.5 0-1.5 1.5-3 2.5-4C8.5 8 5 11 5 15a7 7 0 1 0 14 0c0-5.25-4.5-9-6.5-12.5-1.5 3.5-4 8-4 12z"/></svg>Today</button><button id="tb-cal" onclick="setTab('cal')"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>Calendar</button><button id="tb-gym" onclick="setTab('gym')"><svg viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1a2 2 0 0 0-2.83 0l-1.17 1.17a2 2 0 0 1-2.83 0l-3.17-3.17a2 2 0 0 1 0-2.83l1.17-1.17a2 2 0 0 0 0-2.83L11 8"/><path d="m3 3 1 1a2 2 0 0 0 2.83 0l1.17-1.17a2 2 0 0 1 2.83 0l3.17 3.17a2 2 0 0 1 0 2.83l-1.17 1.17a2 2 0 0 0 0 2.83L13 16"/></svg>Gym</button></div>
@@ -1077,7 +1025,7 @@ function render(){
     h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
-    h+='<div class="today-version">Tracker v1.24</div>';
+    h+='<div class="today-version">Tracker v1.22</div>';
     h+='<button class="fab" onclick="openSheet()" aria-label="Add meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>';
   }else if(S.tab==='gym'){
     var td = today();
@@ -1775,61 +1723,11 @@ var AISample={
     return d;
   }
 };
-async function doLogin(){
-  var u=document.getElementById('login-user').value.trim();
-  var p=document.getElementById('login-pass').value;
-  var err=document.getElementById('login-err');
-  err.textContent='';
-  try{
-    var res=await fetch('/api/auth?action=login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
-    var d=await res.json();
-    if(!res.ok){err.textContent=d.error||'Login failed';return;}
-    localStorage.setItem('macro_user',d.username);
-    hideLoginScreen();
-    loadAll().then(function(){if(!S.sheet)render()});
-  }catch(e){err.textContent='Network error';}
-}
-async function doRegister(){
-  var u=document.getElementById('login-user').value.trim();
-  var p=document.getElementById('login-pass').value;
-  var err=document.getElementById('login-err');
-  err.textContent='';
-  try{
-    var res=await fetch('/api/auth?action=register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
-    var d=await res.json();
-    if(!res.ok){err.textContent=d.error||'Register failed';return;}
-    err.textContent='Registered! Now login.';
-  }catch(e){err.textContent='Network error';}
-}
-function hideLoginScreen(){
-  var ls=document.getElementById('login-screen');
-  if(ls) ls.style.display='none';
-}
-function showLoginScreen(){
-  var ls=document.getElementById('login-screen');
-  if(ls){ ls.style.display='flex'; }
-}
-async function checkDeviceLogin(){
-  var u=localStorage.getItem('macro_user');
-  if(u){ hideLoginScreen(); return true; }
-  return false;
-}
-  var ls = document.getElementById('loading-screen');
-  if (ls) {
-    ls.style.opacity = '0';
-    setTimeout(function(){ ls.style.display = 'none'; }, 500);
-  }
-}
-
 async function init(){
+  render();
   S.sample=AISample;S.lim={images:true};
-  var loggedIn = await checkDeviceLogin();
-  if (!loggedIn) {
-    showLoginScreen();
-    return;
-  }
   await loadAll();
-  if (!S.sheet) render();
+  if(!S.sheet)render();
 }
 window.addEventListener('scroll',function(){$('topbar').classList.toggle('on',window.scrollY>50)},{passive:true});
 function makeIcon(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#5be584');g.addColorStop(1,'#1fa64a');x.fillStyle=g;x.fillRect(0,0,180,180);x.lineWidth=16;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(90,90,44,0,7);x.stroke();x.strokeStyle='#fff';x.beginPath();x.arc(90,90,44,-Math.PI/2,Math.PI*0.9);x.stroke();var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}}
@@ -1838,7 +1736,7 @@ var last=today();
 setInterval(function(){var t=today();if(t!==last){last=t;S.view=t;S.cal=t.slice(0,7);loadAll().then(function(){if(!S.sheet)render()})}},20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){var t=today();last=t;loadAll().then(function(){if(!S.sheet)render()})}});
 /* Auto-update checker: detektira noviju verziju na Vercelu i osvjezava PWA */
-var CURRENT_VERSION = 'v1.24';
+var CURRENT_VERSION = 'v1.22';
 async function checkForAppUpdates(){
   try {
     var res = await fetch('/macros.html?_check=' + Date.now(), { cache: 'no-store' });
