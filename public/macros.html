@@ -1245,6 +1245,15 @@ function summary(date){
 }
 function render(){
   bi=0;var h='';
+  // Auth gate: require login to access app
+  if (!S.auth.loading && !S.auth.user) {
+    // Show auth screen (full page, not just modal)
+    h = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">' +
+      '<div style="width:100%;max-width:400px">' + drawAuthForms() + '</div>' +
+    '</div>';
+    $('app').innerHTML = h;
+    return;
+  }
   if(S.tab==='today'){
     var g=S.goals;
     h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
@@ -2040,7 +2049,7 @@ async function checkAuth() {
 
 // Open profile modal
 function openProfile() {
-  S.sheet = { mode: 'profile' };
+  S.sheet = { mode: 'profile', authMode: 'login' };
   drawProfileSheet();
 }
 
@@ -2448,11 +2457,10 @@ var versionBadgeHtml = '<div id="versionBadge" style="display:none">v1.24</div>'
 document.body.insertAdjacentHTML('beforeend', versionBadgeHtml);
 
 async function init(){
-  render();
   S.sample=AISample;S.lim={images:true};
-  await loadAll();
   await checkAuth();
-  if(!S.sheet)render();
+  if (S.auth.user) await loadAll();
+  render();
 }
 </script>
 </body>
