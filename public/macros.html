@@ -1716,6 +1716,7 @@ function editScan(){var x=S.scan.res;if(!x)return;S.pre={n:scanName(),c:x.c,p:x.
 async function loadAll(){
   var m=await load('meals');S.meals=(m&&m.list)||[];
   var g=await load('gym');S.gym=(g&&g.w)||{};S.gymHistory=(g&&g.h)||{};
+  var w=await load('weight');S.weightHistory=(w&&w.history)||[];S.height=(w&&w.height)||'';
   var gl=await load('goals');if(gl&&gl.c)S.goals=gl;
   var act=await load('steps');S.activity=(act&&act.days)||{};
   // Always ensure the 3 base meals exist (import from image)
@@ -2064,11 +2065,31 @@ function updatePasscodeDots(){
 /** Opens the Profile & Weight sheet as a modal overlay.
  * Renders height and weight input fields with a Save button, then saves weight history to localStorage and Gist.
  */
+/** Builds a small SVG sparkline for the last N weight entries. */
+function weightSparkline(entries, maxWidth=120, maxHeight=40){
+  if(!entries || entries.length===0)return'<div style="height:18px;opacity:.3">no data</div>';
+  var w=entries.length, minW=Math.min(...entries.map(function(e){return e.w;})), maxW=Math.max(...entries.map(function(e){return e.w;}));
+  var h=maxHeight*0.6;
+  var points='';
+  entries.forEach(function(e,i){
+    var x=i/(w-1)*(maxWidth-8)+4;
+    var y=h-(e.w-minW)/(Math.max(maxW-minW,1))*h*0.6;
+    if(i===0)points+='M'+x+' '+y;
+    else points+=' L'+x+' '+y;
+  });
+  return'<svg width="'+maxWidth+'" height="'+maxHeight+'" style="vertical-align:middle;margin-left:4px">'+
+    '<polyline points="'+points+'" stroke="#30d158" stroke-width="2" fill="none"/>'+
+    '</svg>';
+}
+
 async function openProfile(){
   var h='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+
     '<div class="seg" style="margin-bottom:20px"><span style="flex:1;text-align:center;font-weight:700;font-size:16px">Profile & Weight</span></div>'+
-    '<div style="margin-bottom:16px"><label style="font-size:12px;color:var(--mut)">Height (cm)</label><input id="prof-height" type="number" step="1" placeholder="175" style="width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff;margin-top:6px"></div>'+
-    '<div style="margin-bottom:20px"><label style="font-size:12px;color:var(--mut)">Weight (kg)</label><input id="prof-weight" type="number" step="0.1" placeholder="70.0" style="width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff;margin-top:6px"></div>'+
+    '<div style="margin-bottom:16px"><label style="font-size:12px;color:var(--mut)">Height (cm)</label>'+
+    '<input id="prof-height" type="number" step="1" placeholder="'+(S.height||175)+'" style="width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff;margin-top:6px"></div>'+
+    '<div style="margin-bottom:20px"><label style="font-size:12px;color:var(--mut)">Weight (kg)</label>'+
+    '<input id="prof-weight" type="number" step="0.1" placeholder="'+(S.weightHistory&&S.weightHistory.length>0 ? S.weightHistory[S.weightHistory.length-1].w : '70.0')+'" style="width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#1c1c1e;color:#fff;margin-top:6px"></div>'+
+    '<div style="margin-bottom:16px">'+weightSparkline(S.weightHistory||[])+'</div>'+
     '<button onclick="saveWeight()" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--acc);color:#000;font-weight:700;margin-bottom:10px">Save Weight</button>'+
     '<div id="prof-err" style="color:#ff453a;margin-top:10px;text-align:center;font-size:13px"></div>'+
   '</div></div>';
@@ -2078,15 +2099,18 @@ async function openProfile(){
  * Reads the weight input value, validates it, appends a new {date, weight} record to
  * S.weightHistory, persists via the save() helper (localStorage + Gist sync), and
  * shows a confirmation message.
- */
+*/
 async function saveWeight(){
   var w=parseFloat(document.getElementById('prof-weight').value);
+  var h=document.getElementById('prof-height').value;
   if(!w){document.getElementById('prof-err').textContent='Invalid weight';return;}
-  var h=S.weightHistory||[];
-  h.push({d:new Date().toISOString(),w:w});
-  S.weightHistory=h;
-  await save('weight',{history:h});
+  var gh=S.weightHistory||[];
+  gh.push({d:new Date().toISOString(),w:w});
+  S.weightHistory=gh;
+  await save('weight',{history:gh,height:h});
+  S.height=h;
   document.getElementById('prof-err').textContent='Saved!';
+  render();
 }
 
 /** Application entry point after the passcode gate is cleared.
