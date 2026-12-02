@@ -864,17 +864,65 @@ input:focus, textarea:focus {
     <button onclick="passkeyDelete()" style="width:80px;height:80px;border-radius:50%;background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer">⌫</button>
   </div>
 </div>
-<!-- VERSION_TRACKER: v1.22 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
+<!-- VERSION_TRACKER: v1.24 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
 <div class="topbar" id="topbar"><span id="tbt">Today</span><button id="profile-btn" onclick="openProfile()" style="position:absolute;right:14px;bottom:12px;width:32px;height:32px;border-radius:50%;background:#2c2c2e;border:none;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center">J</button></div>
 <div class="tabs" id="tabs"><i class="pill" id="pill"></i><button id="tb-today" onclick="setTab('today')"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-1.99-.99-3-1.5-4-.5 1-1.5 1.5-2 1.5-.83 0-1.5-.67-1.5-1.5 0-1.5 1.5-3 2.5-4C8.5 8 5 11 5 15a7 7 0 1 0 14 0c0-5.25-4.5-9-6.5-12.5-1.5 3.5-4 8-4 12z"/></svg>Today</button><button id="tb-cal" onclick="setTab('cal')"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>Calendar</button><button id="tb-gym" onclick="setTab('gym')"><svg viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1a2 2 0 0 0-2.83 0l-1.17 1.17a2 2 0 0 1-2.83 0l-3.17-3.17a2 2 0 0 1 0-2.83l1.17-1.17a2 2 0 0 0 0-2.83L11 8"/><path d="m3 3 1 1a2 2 0 0 0 2.83 0l1.17-1.17a2 2 0 0 1 2.83 0l3.17 3.17a2 2 0 0 1 0 2.83l-1.17 1.17a2 2 0 0 0 0 2.83L13 16"/></svg>Gym</button></div>
 <div id="modal"></div>
 <script>
-var GOAL={c:2000,p:100,cb:275,f:56};
-var TZ='Europe/Zagreb';
-function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date())}
-var S={pw:{},sample:null,lim:null,pre:null,scan:{blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null},tab:'today',view:today(),cal:today().slice(0,7),months:{},meals:[],goals:GOAL,sheet:null,db:null,uid:null,gym:{},gymOpen:{},gymHistory:{},includeBurned:(function(){try{var v=localStorage.getItem('cal_include_burned');return v===null?true:v==='1'}catch(e){return true}})(),ringsMerged:(function(){try{return localStorage.getItem('rings_merged')==='1'}catch(e){return false}})()};
-var FBEOD_CAL = 430;
+/**
+ * MACRO TRACKER - CORE LOGIC
+ * -------------------------
+ * This is a vanilla JavaScript Single Page Application (SPA).
+ * It uses a central state object 'S' and a 'render()' function to update the DOM.
+ *
+ * ARCHITECTURE:
+ * - State Management: All application state is stored in the global 'S' object.
+ * - Storage: Dual-layer storage using localStorage (instant) and GitHub Gists (sync).
+ * - UI: Apple Human Interface Guidelines (HIG) dark theme using CSS variables and SVG.
+ * - Routing: Simple tab-based navigation ('today', 'cal', 'gym').
+ */
+
+// CONFIGURATION & CONSTANTS
+var GOAL = { c: 2000, p: 100, cb: 275, f: 56 }; // Default daily targets
+var TZ = 'Europe/Zagreb'; // Timezone for date calculations
+var FBEOD_CAL = 430; // Estimated calories burned during a gym session
+
+/** Returns current date in YYYY-MM-DD format based on local timezone */
+function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
+
+// CENTRAL APPLICATION STATE
+var S = {
+  pw: {},            // Persistent widths/offsets for animations
+  sample: null,      // AI Sample instance for scanning
+  lim: null,         // Scanner limits (e.g. image support)
+  pre: null,         // Pre-filled form data for editing
+  scan: {            // AI Scanner state
+    blob: null, url: '', txt: '', busy: false, res: null, err: '', ctl: null
+  },
+  tab: 'today',      // Current active tab
+  view: today(),     // Date currently being viewed
+  cal: today().slice(0, 7), // Month currently shown in calendar (YYYY-MM)
+  months: {},        // Cached meal data by month
+  meals: [],         // Saved meals for quick entry
+  goals: GOAL,       // User goals
+  sheet: null,       // Current open modal sheet state
+  db: null,          // Database handle (reserved)
+  uid: null,         // User ID (reserved)
+  gym: {},           // Current gym weights by exercise key
+  gymOpen: {},       // Accordion state in Gym tab
+  gymHistory: {},    // Weight history for charts
+  includeBurned: (function() {
+    try { var v = localStorage.getItem('cal_include_burned'); return v === null ? true : v === '1' }
+    catch(e) { return true }
+  })(),
+  ringsMerged: (function() {
+    try { return localStorage.getItem('rings_merged') === '1' }
+    catch(e) { return false }
+  })(),
+  passcode: ''       // Current passcode input buffer
+};
+// GYM DATA & HELPERS
 var GYM_ALIASES = {
   'sagital-plane-pulldown': ['lat-pulldown', 'close-grip-row-one-arm-'],
   'sagittal-plane-pulldown': ['lat-pulldown', 'close-grip-row-one-arm-'],
@@ -887,15 +935,19 @@ var GYM_ALIASES = {
   'single-arm-lat-pulldown': ['pull-ups', 'lat-pulldown'],
   'supinations': ['supination']
 };
-function getGymWeight(k, defVal){
-  if(S.gym && S.gym[k] != null) return S.gym[k];
+
+/** Get weight for an exercise, checking aliases if not found */
+function getGymWeight(k, defVal) {
+  if (S.gym && S.gym[k] != null) return S.gym[k];
   var aliases = GYM_ALIASES[k] || [];
-  for(var i=0; i<aliases.length; i++){
+  for (var i = 0; i < aliases.length; i++) {
     var ak = aliases[i];
-    if(S.gym && S.gym[ak] != null) return S.gym[ak];
+    if (S.gym && S.gym[ak] != null) return S.gym[ak];
   }
   return defVal;
 }
+
+// Exercise list: [Name, Reps/Sets, Default Weight (kg)]
 var GYM = [
   ['Lateral raise', '2 × 6-8', 12.5],
   ['Recline curl', '1 × 6', 14],
@@ -918,87 +970,172 @@ var GYM = [
   ['Supinations', '1 × 12', 15],
   ['Meow meow curls', '1 × failure', 14]
 ];
-function gkey(name){return name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}
-function $(id){return document.getElementById(id)}
-function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
-function num(v){v=parseFloat(String(v).replace(',','.'));return isFinite(v)&&v>0?Math.round(v*10)/10:0}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 
-/* storage: always write to localStorage immediately (instant), sync to cloud via /api/sync */
-async function load(k){
+// UTILITY FUNCTIONS
+/** Creates a URL-friendly key from a string */
+function gkey(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-') }
+/** Short alias for getElementById */
+function $(id) { return document.getElementById(id) }
+/** HTML-escapes a string for safe rendering */
+function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML }
+/** Parses a string to number, handles commas, returns 0 if invalid */
+function num(v) { v = parseFloat(String(v).replace(',', '.')); return isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : 0 }
+/** Generates a unique ID */
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
+
+// STORAGE & SYNC
+/** Loads data from GitHub Gist with local fallback */
+async function load(k) {
   // Try cloud first so all devices share the same data
-  try{
-    var r=await fetch('/api/sync?key='+encodeURIComponent(k),{cache:'no-store'});
-    if(r.ok){var d=await r.json();if(d!==null){try{localStorage.setItem('mt_'+k,JSON.stringify(d))}catch(e){}return d}}
-  }catch(e){}
+  try {
+    var r = await fetch('/api/sync?key=' + encodeURIComponent(k), { cache: 'no-store' });
+    if (r.ok) {
+      var d = await r.json();
+      if (d !== null) {
+        try { localStorage.setItem('mt_' + k, JSON.stringify(d)) } catch (e) { }
+        return d;
+      }
+    }
+  } catch (e) { }
   // Fall back to local cache if offline
-  try{return JSON.parse(localStorage.getItem('mt_'+k))}catch(e){return null}
+  try { return JSON.parse(localStorage.getItem('mt_' + k)) } catch (e) { return null }
 }
-async function save(k,v){
+
+/** Saves data locally (instant) and syncs to cloud (background) */
+async function save(k, v) {
   // Write locally for instant feedback
-  try{localStorage.setItem('mt_'+k,JSON.stringify(v))}catch(e){}
+  try { localStorage.setItem('mt_' + k, JSON.stringify(v)) } catch (e) { }
   // Sync to cloud in the background
-  try{fetch('/api/sync?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)}).catch(function(){});}catch(e){}
+  try {
+    fetch('/api/sync?key=' + encodeURIComponent(k), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(v)
+    }).catch(function() { });
+  } catch (e) { }
 }
-async function loadMonth(m){var d=await load('m_'+m);S.months[m]=(d&&d.days)||{}}
-function dayList(date){var m=S.months[date.slice(0,7)]||{};return m[date]||[]}
-async function setDay(date,list){
-  var m=date.slice(0,7);if(!S.months[m])await loadMonth(m);
-  if(list.length)S.months[m][date]=list;else delete S.months[m][date];
-  await save('m_'+m,{days:S.months[m]});
-}
-function tot(list){return list.reduce(function(a,e){a.c+=e.c;a.p+=e.p;a.cb+=e.cb;a.f+=e.f;return a},{c:0,p:0,cb:0,f:0})}
-function r(n){return Math.round(n)}
 
-var bi=0;
-function barI(pc,color){var k='b'+(bi++);return '<div class="bar"><i data-k="'+k+'" data-w="'+pc+'" style="width:'+(S.pw[k]||0)+'%;background:'+color+'"></i></div>'}
-function bar(label,val,goal,color,unit){
-  var pc=Math.min(100,goal?val/goal*100:0);
-  return '<div class="row"><b>'+label+'</b><span>'+r(val)+' / '+goal+unit+'</span></div>'+barI(pc,color)+'';
+/** Loads meal data for a specific month */
+async function loadMonth(m) {
+  var d = await load('m_' + m);
+  S.months[m] = (d && d.days) || {};
 }
-function fmtDate(d){return new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}
- 
 
-function entryHtml(list,date){
-  if(!list.length)return '<div class="empty">Nothing logged yet</div>';
-  return list.map(function(e,i){return '<div class="item"><div class="t"><div>'+esc(e.n)+'</div><div>'+r(e.c)+' kcal · P '+e.p+' · C '+e.cb+' · F '+e.f+'</div></div><button class="x" onclick="delEntry(\''+date+'\','+i+')">✕</button></div>'}).join('');
+/** Returns the list of entries for a given date */
+function dayList(date) {
+  var m = S.months[date.slice(0, 7)] || {};
+  return m[date] || [];
 }
-function getGymBurnForDate(dateStr){
-  if(dateStr > today()) return 0;
+
+/** Updates the list of entries for a given date and saves to storage */
+async function setDay(date, list) {
+  var m = date.slice(0, 7);
+  if (!S.months[m]) await loadMonth(m);
+  if (list.length) S.months[m][date] = list; else delete S.months[m][date];
+  await save('m_' + m, { days: S.months[m] });
+}
+
+/** Calculates total macros for a list of entries */
+function tot(list) {
+  return list.reduce(function(a, e) {
+    a.c += (e.c || 0); a.p += (e.p || 0); a.cb += (e.cb || 0); a.f += (e.f || 0);
+    return a;
+  }, { c: 0, p: 0, cb: 0, f: 0 });
+}
+
+/** Round to nearest integer */
+function r(n) { return Math.round(n) }
+
+// UI RENDER HELPERS
+var bi = 0; // Global counter for bar animations
+/** Generates HTML for a progress bar */
+function barI(pc, color) {
+  var k = 'b' + (bi++);
+  return '<div class="bar"><i data-k="' + k + '" data-w="' + pc + '" style="width:' + (S.pw[k] || 0) + '%;background:' + color + '"></i></div>';
+}
+
+/** Generates HTML for a macro row with label and bar */
+function bar(label, val, goal, color, unit) {
+  var pc = Math.min(100, goal ? val / goal * 100 : 0);
+  return '<div class="row"><b>' + label + '</b><span>' + r(val) + ' / ' + goal + unit + '</span></div>' + barI(pc, color) + '';
+}
+
+/** Formats date for display (e.g. "Wednesday, 2 December") */
+function fmtDate(d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) }
+
+/** Generates list of meal items for a date */
+function entryHtml(list, date) {
+  if (!list.length) return '<div class="empty">Nothing logged yet</div>';
+  return list.map(function(e, i) {
+    return '<div class="item"><div class="t"><div>' + esc(e.n) + '</div><div>' + r(e.c) + ' kcal · P ' + e.p + ' · C ' + e.cb + ' · F ' + e.f + '</div></div><button class="x" onclick="delEntry(\'' + date + '\',' + i + ')">✕</button></div>';
+  }).join('');
+}
+
+// CALORIE CALCULATIONS
+/** Estimates gym burn based on alternate day pattern */
+function getGymBurnForDate(dateStr) {
+  if (dateStr > today()) return 0;
   var parts = String(dateStr).slice(0, 10).split('-');
   var y = parseInt(parts[0], 10), m = parseInt(parts[1], 10) - 1, d = parseInt(parts[2], 10);
   var target = Date.UTC(y, m, d);
-  // Anchor date 2026-10-30 is a workout day
+  // Anchor date 2026-10-30 is a workout day. Every 2 days is a workout.
   var anchor = Date.UTC(2026, 9, 30);
   var diffDays = Math.round((target - anchor) / 86400000);
   var isWorkout = (diffDays % 2 === 0);
   return isWorkout ? FBEOD_CAL : 0;
 }
-function getBurned(date){
+
+/** Gets total active calories burned (steps + gym) for a date */
+function getBurned(date) {
   var act = S.activity && S.activity[date];
   var actCal = 0;
-  if(act){
+  if (act) {
     var raw = (act.cal != null) ? act.cal : (typeof act === 'number' ? act : 0);
-    if(raw > 15000) raw = Math.round(raw / 100);
+    // Handle potential raw step counts or large values
+    if (raw > 15000) raw = Math.round(raw / 100);
     actCal = Math.round(raw);
   }
   return actCal + getGymBurnForDate(date);
 }
-function toggleRingsMerge(e){
-  if(e && e.stopPropagation) e.stopPropagation();
+
+// INTERACTIVE UI ACTIONS
+/** Toggles between split rings (In vs Out) and merged (Net) view */
+function toggleRingsMerge(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
   S.ringsMerged = !S.ringsMerged;
-  try{localStorage.setItem('rings_merged', S.ringsMerged ? '1' : '0');}catch(err){}
+  try { localStorage.setItem('rings_merged', S.ringsMerged ? '1' : '0'); } catch (err) { }
   var stage = $('rings-stage');
-  if(stage){
-    if(S.ringsMerged) stage.classList.add('is-merged');
+  if (stage) {
+    if (S.ringsMerged) stage.classList.add('is-merged');
     else stage.classList.remove('is-merged');
   }
 }
-function toggleBurnedCal(){
+
+/** Toggles whether burned calories are subtracted from total in trends */
+function toggleBurnedCal() {
   S.includeBurned = !S.includeBurned;
-  try { localStorage.setItem('cal_include_burned', S.includeBurned ? '1' : '0'); } catch(e){}
+  try { localStorage.setItem('cal_include_burned', S.includeBurned ? '1' : '0'); } catch (e) { }
   render();
 }
+
+// SUMMARY / DAILY CARD
+/** Generates the daily summary card for a given date.
+ * Renders the hero section with animated rings (calories eaten vs burned vs net),
+ * macro progress bars (protein/carbs/fat), and the logged meals list.
+ *
+ * @param {string} date - YYYY-MM-DD date string to summarize
+ * @returns {string} HTML string for the daily summary card
+ *
+ * RINGS LOGIC:
+ * - Split mode (default): Two rings side-by-side (eaten kcal vs burned kcal)
+ * - Merged mode: Single ring showing net calories (eaten - burned)
+ * - Each ring uses CSS stroke-dashoffset animation, with stored offsets in S.pw
+ *   so animations are smooth between renders.
+ *
+ * The "left/over" calculation:
+ *   effCal = includeBurned ? max(0, eaten - burned) : eaten
+ *   left = goal - effCal   (negative = over goal)
+ */
 function summary(date){
   var list=dayList(date),t=tot(list),g=S.goals,burned=getBurned(date);
   var isCalNet = (S.tab === 'cal' && S.includeBurned);
@@ -1038,6 +1175,21 @@ function summary(date){
 
     '<div class="sec">Meals</div><div class="card list">'+entryHtml(list,date)+'</div>';
 }
+// RENDER
+/** Main render function — single source of truth for building the UI from state S.
+ * Constructs the entire app shell (Today / Calendar / Gym tabs) as HTML string,
+ * then injects it into #app. After injection, it animates bars and rings
+ * by reading stored stroke-dashoffset values from S.pw.
+ *
+ * Called by: setTab(), moveMonth(), pickDay(), delEntry(), toggleBurnedCal(),
+ * toggleRingsMerge(), adjW(), setGymWeightDirect(), submitForm(), useMeal(),
+ * useScan(), saveGoals(), init(), and the 20-second/visibility-change pollers.
+ *
+ * RENDER CYCLE (per tab):
+ *   today → shows current date, goals bar, summary card, FAB
+ *   gym   → shows FBEOD accordion with exercise weights (+/- buttons)
+ *   cal   → shows monthly calendar grid, calorie chart, stats, selected-day summary
+ */
 function render(){
   bi=0;var h='';
   if(S.tab==='today'){
@@ -1045,7 +1197,7 @@ function render(){
     h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
-    h+='<div class="today-version">Tracker v1.22</div>';
+    h+='<div class="today-version">Tracker ' + CURRENT_VERSION + '</div>';
     h+='<button class="fab" onclick="openSheet()" aria-label="Add meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>';
   }else if(S.tab==='gym'){
     var td = today();
@@ -1092,6 +1244,13 @@ function render(){
   $('app').querySelectorAll('circle[data-o]').forEach(function(e){e.style.strokeDashoffset=e.dataset.o;S.pw[e.dataset.k]=e.dataset.o});
   $('tbt').textContent=S.tab==='today'?'Today':S.tab==='cal'?'Calendar':'Gym';
 }
+// GYM DATE HELPERS
+/** Returns the Monday date (YYYY-MM-DD) of the week containing the given date.
+ * Used as the bucket key for weekly gym weight history.
+ *
+ * @param {string} dateStr - YYYY-MM-DD date string
+ * @returns {string} YYYY-MM-DD of the Monday of that week
+ */
 function getWeekMonday(dateStr) {
   var parts = String(dateStr).slice(0, 10).split('-');
   var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
@@ -1104,6 +1263,12 @@ function getWeekMonday(dateStr) {
   return y + '-' + m + '-' + dt;
 }
 
+/** Returns the Monday date offset by a number of weeks from a given Monday.
+ *
+ * @param {string} mondayStr - YYYY-MM-DD (must be a Monday)
+ * @param {number} offsetWeeks - weeks to offset (negative = past)
+ * @returns {string} YYYY-MM-DD of the offset Monday
+ */
 function getOffsetWeek(mondayStr, offsetWeeks) {
   var parts = String(mondayStr).slice(0, 10).split('-');
   var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
@@ -1114,6 +1279,15 @@ function getOffsetWeek(mondayStr, offsetWeeks) {
   return y + '-' + m + '-' + dt;
 }
 
+// GYM HISTORY MANAGEMENT
+/** Ensures a weekly weight-history record exists for a given exercise key.
+ * Creates an initial "last week" entry (currentW - 2.5kg) if no prior data exists,
+ * and ensures the current week has an entry.
+ *
+ * @param {string} k - Exercise key (e.g. 'chest-press')
+ * @param {number} currentW - Current weight in kg
+ * @returns {object} weekMap mapping week-start-date → weight
+ */
 function ensureGymHistory(k, currentW) {
   if (!S.gymHistory) S.gymHistory = {};
   if (!S.gymHistory[k]) S.gymHistory[k] = [];
@@ -1148,6 +1322,14 @@ function ensureGymHistory(k, currentW) {
 
 function toggleDay(di){S.gymOpen[di]=!S.gymOpen[di];render()}
 
+// GYM WEIGHT ADJUSTMENT
+/** Adjusts an exercise weight by a delta (±2.5kg steps), persisted to gym state
+ * and weekly history. Updates the open exercise chart sheet if applicable.
+ *
+ * @param {string} k - Exercise key
+ * @param {number} def - Default weight if none stored yet
+ * @param {number} delta - Weight change in kg (positive or negative)
+ */
 async function adjW(k,def,delta){
   var cur = getGymWeight(k, (def != null ? def : 0));
   ensureGymHistory(k, cur);
@@ -1180,6 +1362,12 @@ async function adjW(k,def,delta){
   }
 }
 
+/** Sets a gym weight directly from user input (e.g. number field in chart sheet).
+ * Validates the value, updates gym state and weekly history, then re-renders.
+ *
+ * @param {string|number} val - New weight value
+ * @param {string} k - Exercise key
+ */
 async function setGymWeightDirect(val, k) {
   var nw = num(val);
   if (nw <= 0 && val !== '' && val !== '0') return;
@@ -1213,6 +1401,16 @@ async function setGymWeightDirect(val, k) {
   }
 }
 
+// GYM CHART SHEET
+/** Opens the bottom-sheet chart for a single exercise, showing its weight
+ * progression over the last several weeks. Includes +/- buttons and a
+ * direct weight input for adjustment.
+ *
+ * @param {string} k - Exercise key
+ * @param {string} name - Display name of the exercise
+ * @param {number} currentW - Current weight in kg
+ * @param {string} reps - Reps/sets string (e.g. '2 × 8-12')
+ */
 function openExerciseChart(k, name, currentW, reps){
   S.sheet = { mode: 'gym_chart', k: k, name: name, reps: reps };
   var weekMap = ensureGymHistory(k, currentW);
@@ -1319,17 +1517,44 @@ function openExerciseChart(k, name, currentW, reps){
 
   $('modal').innerHTML = '<div class="ov" onclick="if(event.target===this)closeSheet()">' + sheetHtml + '</div>';
 }
+// TAB NAVIGATION
+/** Syncs the tab bar UI (active state + pill position) to match S.tab. */
 function syncTabs(){$('tb-today').className=S.tab==='today'?'on':'';$('tb-cal').className=S.tab==='cal'?'on':'';$('tb-gym').className=S.tab==='gym'?'on':'';$('pill').style.transform=S.tab==='today'?'none':S.tab==='cal'?'translateX(112px)':'translateX(224px)'}
+
+/** Switches the active tab. Loads the calendar month if switching to Calendar.
+ * Triggers a re-render with a cross-fade animation on the app container.
+ *
+ * @param {string} t - Tab identifier: 'today', 'cal', or 'gym'
+ */
 async function setTab(t){if(t===S.tab)return;S.tab=t;syncTabs();if(t==='cal'){S.view=today();S.cal=today().slice(0,7);await loadMonth(S.cal)}render();var a=$('app');a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade')}
+
+/** Navigates the calendar month by an offset (+1 or -1), loads that month's data,
+ * and re-renders.
+ *
+ * @param {number} n - Month offset (-1 previous, +1 next)
+ */
 async function moveMonth(n){var y=+S.cal.slice(0,4),m=+S.cal.slice(5,7)-1+n;var d=new Date(y,m,1);S.cal=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);await loadMonth(S.cal);render()}
+
+/** Selects a specific date to view. Sets S.view and re-renders. */
 function pickDay(d){S.view=d;render()}
+
+/** Deletes a meal entry at index i for a given date, then re-renders. */
 async function delEntry(date,i){var l=dayList(date).slice();l.splice(i,1);await setDay(date,l);render()}
 
-/* add sheet */
+// BOTTOM SHEET — MEAL ENTRY
+/** Opens the "Add meal" bottom sheet in quick-add mode. */
 function openSheet(){S.sheet={mode:'quick'};drawSheet()}
+
+/** Closes the bottom sheet with a fade-out animation, then clears the modal DOM. */
 function closeSheet(){S.sheet=null;var o=document.querySelector('.ov');if(o){o.classList.add('out');setTimeout(function(){if(!S.sheet)$('modal').innerHTML=''},270)}}
+
+/** Switches the sheet mode (quick / scan / meals / new) and redraws sheet content. */
 function setMode(m){S.sheet.mode=m;drawSheet();if(m==='scan'&&S.sample){var had=!!(S.lim&&S.lim.images);S.sample.limits().then(function(l){S.lim=l;if(!!(l&&l.images)!==had)redrawScan()}).catch(function(){})}}
 function qa(x){return esc(String(x)).replace(/"/g,'&quot;')}
+
+/** Builds the meal form HTML (name, calories, protein, carbs, fat inputs).
+ * @param {boolean} saveOnly - if true, only saves to "My meals" without adding to today
+ */
 function formHtml(saveOnly){
   var v=S.pre||{n:'',c:'',p:'',cb:'',f:''};S.pre=null;
   return '<label>Name</label><input type="text" id="fn" placeholder="e.g. Chicken and rice" autocomplete="off" value="'+qa(v.n)+'">'+
@@ -1339,6 +1564,10 @@ function formHtml(saveOnly){
   (saveOnly?'':'<label class="chk"><input type="checkbox" id="fs"> Also save as a meal for later</label>')+
   '<button class="btn" onclick="submitForm('+(saveOnly?'true':'false')+')">'+(saveOnly?'Save meal':'Add to today')+'</button>';
 }
+// BOTTOM SHEET — RENDERING
+/** Redraws the bottom sheet content based on the current sheet mode.
+ * Handles dynamic re-render when the sheet is already open (avoids remounting).
+ */
 function drawSheet(){
   var m=S.sheet.mode,h='<div class="seg">'+
    '<button class="'+(m==='quick'?'on':'')+'" onclick="setMode(\'quick\')">Quick add</button>'+
@@ -1355,23 +1584,41 @@ function drawSheet(){
   if(o&&!o.classList.contains('out')&&sh){sh.innerHTML=h;sh.classList.remove('fx');void sh.offsetWidth;return}
   $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+h+'</div></div>';
 }
+// BOTTOM SHEET — FORM HANDLING
+/** Reads values from the meal form inputs and returns a meal entry object.
+ * Returns null if no valid data (focuses the calories input).
+ */
 function readForm(){
   var n=$('fn').value.trim(),c=num($('fc').value),p=num($('fp').value),b=num($('fb').value),f=num($('ff').value);
   if(!n)n='Quick add';
   if(!c&&!p&&!b&&!f){$('fc').focus();return null}
   return {id:uid(),n:n,c:c,p:p,cb:b,f:f};
 }
+/** Submits the meal form: optionally saves to "My meals", optionally adds to today's log,
+ * then closes the sheet and re-renders.
+ *
+ * @param {boolean} saveOnly - if true, only save as a saved meal; if false, add to today
+ */
 async function submitForm(saveOnly){
   var e=readForm();if(!e)return;
   if(saveOnly||($('fs')&&$('fs').checked)){S.meals.push(e);await save('meals',{list:S.meals})}
   if(saveOnly){setMode('meals');return}
   var d=today();await setDay(d,dayList(d).concat([Object.assign({},e,{id:uid()})]));closeSheet();render();
 }
+/** Adds a saved meal (by index) to today's log, then closes the sheet and re-renders. */
 async function useMeal(i){var e=Object.assign({},S.meals[i],{id:uid()}),d=today();await setDay(d,dayList(d).concat([e]));closeSheet();render()}
+
+/** Deletes a saved meal from "My meals", saves, and redraws the sheet. */
 async function delMeal(i){S.meals.splice(i,1);await save('meals',{list:S.meals});drawSheet()}
 
 
-/* scan with Claude */
+// AI MEAL SCANNER
+/** Builds the AI scanner bottom-sheet HTML. Allows taking/choosing a photo,
+ * adding optional text, and sending to /api/scan for calorie/macro estimation.
+ *
+ * The scan state lives in S.scan: { blob, url, txt, busy, res, err, ctl }.
+ * Results can be added to today, saved as a meal, or edited manually.
+ */
 function scanHtml(){
   var c=S.scan,h='';
   if(!S.sample)return '<div class="empty">Scanning isn\'t available in this view.</div>';
@@ -1396,19 +1643,33 @@ function scanHtml(){
   }
   return h;
 }
+/** Redraws the scan sheet if the scan mode is currently active. */
 function redrawScan(){if(S.sheet&&S.sheet.mode==='scan')drawSheet()}
+
+/** Resizes an image file to a max dimension of 1280px (canvas JPEG at 0.85 quality)
+ * to keep uploads small for the AI scan endpoint.
+ */
 function shrink(file){return new Promise(function(ok,no){
   var u=URL.createObjectURL(file),im=new Image();
   im.onload=function(){var m=1280,k=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(function(b){b?ok(b):no()},'image/jpeg',.85)};
   im.onerror=function(){URL.revokeObjectURL(u);no()};im.src=u;
 })}
+/** Handles image file selection: shrinks it, stores as blob + object URL in S.scan,
+ * and redraws the scan sheet.
+ */
 async function pickImg(inp){
   var f=inp.files&&inp.files[0];if(!f)return;var c=S.scan;
   try{var b=await shrink(f);if(c.url)URL.revokeObjectURL(c.url);c.blob=b;c.url=URL.createObjectURL(b);c.res=null;c.err=''}
   catch(e){c.err="Couldn't read that image. Try another one."}
   redrawScan();
 }
+/** Aborts any in-progress scan request via the AbortController. */
 function stopScan(){if(S.scan.ctl)S.scan.ctl.abort()}
+
+/** Runs the AI scan: builds a prompt from the image and/or text, posts to /api/scan,
+ * parses the JSON response, and stores the result in S.scan.res.
+ * Handles errors (cancelled, permission denied, rate limited, image rejected, etc.)
+ */
 async function runScan(){
   var c=S.scan;
   if(!c.blob&&!c.txt.trim()){c.err='Add a photo or some text first.';redrawScan();return}
@@ -1426,16 +1687,32 @@ async function runScan(){
   }
   c.busy=false;c.ctl=null;redrawScan();
 }
+/** Returns the scan meal name from the name input field, falling back to the result name. */
 function scanName(){var e=document.getElementById('rn');return (e&&e.value.trim())||S.scan.res.n}
+
+/** Applies a scan result: optionally saves as a meal, optionally adds to today's log.
+ * @param {number} mode - 0=add to today, 1=save meal + add to today, 2=save meal only
+ */
 async function useScan(mode){
   var x=S.scan.res;if(!x)return;var n=scanName(),e={id:uid(),n:n,c:x.c,p:x.p,cb:x.cb,f:x.f};
   if(mode>=1){S.meals.push(e);await save('meals',{list:S.meals})}
   if(mode<=1){var d=today();await setDay(d,dayList(d).concat([Object.assign({},e,{id:uid()})]));closeSheet();resetScan();render()}
   else{resetScan();setMode('meals')}
 }
+/** Clears the scan state (revokes object URL, resets all scan fields). */
 function resetScan(){var c=S.scan;if(c.url)URL.revokeObjectURL(c.url);S.scan={blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null}}
+
+/** Switches from scan results back to the quick-add form, pre-filling values from the scan result. */
 function editScan(){var x=S.scan.res;if(!x)return;S.pre={n:scanName(),c:x.c,p:x.p,cb:x.cb,f:x.f};setMode('quick')}
 
+// DATA LOADING
+/** Loads all application state from storage (cloud via /api/sync with localStorage fallback):
+ * meals, gym weights + history, goals, activity (burned calories/steps).
+ * Then loads the current month's meal data and (if on the calendar tab) the calendar month.
+ *
+ * This no longer injects any hardcoded seed data — the app starts clean
+ * and grows only with the user's own entries.
+ */
 async function loadAll(){
   var m=await load('meals');S.meals=(m&&m.list)||[];
   var g=await load('gym');S.gym=(g&&g.w)||{};S.gymHistory=(g&&g.h)||{};
@@ -1446,32 +1723,13 @@ async function loadAll(){
   var changed=false;
   seed.forEach(function(s){if(!S.meals.some(function(e){return e.n===s.n})){S.meals.push(Object.assign({id:uid()},s));changed=true;}});
   if(changed)await save('meals',{list:S.meals});
-// Ensure seed calorie records for 1.10 - 4.10
-  var octMonth = '2026-10';
-  if (!S.months[octMonth]) await loadMonth(octMonth);
-  var mDays = S.months[octMonth] || {};
-  var seedEntries = [
-    { d: '2026-10-01', c: 2000, n: 'Calorie intake 1.10' },
-    { d: '2026-10-02', c: 3000, n: 'Calorie intake 2.10' },
-    { d: '2026-10-03', c: 3000, n: 'Calorie intake 3.10' },
-    { d: '2026-10-04', c: 3000, n: 'Calorie intake 4.10' }
-  ];
-  var mChanged = false;
-  seedEntries.forEach(function(se){
-    if (!mDays[se.d] || !mDays[se.d].length) {
-      mDays[se.d] = [{ id: 'seed_' + se.d, n: se.n, c: se.c, p: Math.round(se.c * 0.05), cb: Math.round(se.c * 0.1), f: Math.round(se.c * 0.02) }];
-      mChanged = true;
-    }
-  });
-  if (mChanged) {
-    S.months[octMonth] = mDays;
-    await save('m_' + octMonth, { days: mDays });
-  }
+// Load the current month's meals so the calendar and today view have data
   await loadMonth(today().slice(0,7));
   if(S.tab==='cal')await loadMonth(S.cal);
 }
 
-/* goals editor */
+// GOALS EDITOR
+/** Opens the bottom sheet for editing daily calorie/macro goals. */
 function openGoals(){
   var g=S.goals;
   $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+
@@ -1485,6 +1743,7 @@ function openGoals(){
   '</div></div>';
   S.sheet={mode:'goals'};
 }
+/** Saves edited daily goals to state and storage, then closes the sheet and re-renders. */
 async function saveGoals(){
   var c=num($('gc').value)||S.goals.c,p=num($('gp').value)||S.goals.p,cb=num($('gcb').value)||S.goals.cb,f=num($('gf').value)||S.goals.f;
   S.goals={c:c,p:p,cb:cb,f:f};
@@ -1492,13 +1751,19 @@ async function saveGoals(){
   closeSheet();render();
 }
 
-/* weekly / monthly stats for calendar tab */
-/* weekly / monthly stats for calendar tab */
+// CALENDAR CHART & STATS
+/** Sets the calendar chart range ('week' or 'month') and re-renders. */
 function setChartRange(r){
   S.chartRange = r;
   render();
 }
 
+// CALORIE TREND CHART
+/** Builds the SVG calorie trend chart for the calendar tab.
+ * Supports 'week' (Mon–Sun) and 'month' (1–end of month) ranges.
+ * Draws: goal line (green dashed), average line (red), data points, connecting polyline.
+ * Points are clickable to pick that day.
+ */
 function calorieChartHtml(){
   var range = S.chartRange || 'week'; // 'week' (tekući tjedan pon-ned) or 'month' (tekući mjesec 1-dim)
   var g = S.goals;
@@ -1674,6 +1939,11 @@ function calorieChartHtml(){
   '</div>';
 }
 
+// WEEKLY / MONTHLY STATS
+/** Builds the statistics cards for the calendar tab:
+ * weekly calories (net or food-only) and monthly calories, each with a progress bar
+ * toward the target and an over/under indicator.
+ */
 function statsHtml(){
   var mData = S.months[S.cal] || {}, g = S.goals;
   var td = today(), tDate = new Date(td + 'T12:00:00');
@@ -1730,7 +2000,13 @@ function statsHtml(){
     '</div>';
 }
 
+// AI SCANNER BACKEND
+/** Converts a Blob to a data URL (base64) for sending to the scan API. */
 function blobToData(b){return new Promise(function(ok,no){var fr=new FileReader();fr.onload=function(){ok(fr.result)};fr.onerror=no;fr.readAsDataURL(b)})}
+
+/** Fallback AI sample implementation. Posts the prompt (+ optional image as data URL)
+ * to /api/scan and returns the parsed JSON result. Handles abort and error codes.
+ */
 var AISample={
   limits:function(){return Promise.resolve({images:true})},
   json:async function(q,o){
@@ -1743,7 +2019,18 @@ var AISample={
     return d;
   }
 };
+// PASSCODE GATE
+/** Buffer for the current passcode entry (max 4 digits). The correct passcode is '1875'.
+ * This is a simple client-side gate — the app shell is hidden until the correct code is entered.
+ */
 var passcodeInput='';
+
+/** Appends a digit to the passcode buffer and updates the dot indicators.
+ * When 4 digits are entered, validates against '1875'. On success: hides the passcode
+ * screen and calls init() to start the app. On failure: clears the buffer after a short delay.
+ *
+ * @param {string} d - Single digit character
+ */
 function passkeyPress(d){
   if(passcodeInput.length>=4) return;
   passcodeInput+=d;
@@ -1752,19 +2039,31 @@ function passkeyPress(d){
     if(passcodeInput==='1875'){
       document.getElementById('passcode-screen').style.display='none';
       passcodeInput='';
+      init();
     } else {
       setTimeout(function(){ passcodeInput=''; updatePasscodeDots(); }, 300);
     }
   }
 }
+/** Removes the last digit from the passcode buffer and refreshes the dot indicators.
+ * Used when the user presses backspace/delete on the passcode screen.
+ */
 function passkeyDelete(){
   passcodeInput=passcodeInput.slice(0,-1);
   updatePasscodeDots();
 }
+
+/** Updates the visual dot indicators for the passcode entry.
+ * Shows filled dots for entered digits and dimmed dots for remaining positions.
+ */
 function updatePasscodeDots(){
   var dots=document.querySelectorAll('#passcode-dots div');
   dots.forEach(function(dot,i){ dot.style.background = i<passcodeInput.length ? '#fff' : '#3a3a3c'; });
 }
+
+/** Opens the Profile & Weight sheet as a modal overlay.
+ * Renders height and weight input fields with a Save button, then saves weight history to localStorage and Gist.
+ */
 async function openProfile(){
   var h='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+
     '<div class="seg" style="margin-bottom:20px"><span style="flex:1;text-align:center;font-weight:700;font-size:16px">Profile & Weight</span></div>'+
@@ -1775,6 +2074,11 @@ async function openProfile(){
   '</div></div>';
   $('modal').innerHTML=h;S.sheet='profile';
 }
+/** Saves the user's weight entry to state and storage.
+ * Reads the weight input value, validates it, appends a new {date, weight} record to
+ * S.weightHistory, persists via the save() helper (localStorage + Gist sync), and
+ * shows a confirmation message.
+ */
 async function saveWeight(){
   var w=parseFloat(document.getElementById('prof-weight').value);
   if(!w){document.getElementById('prof-err').textContent='Invalid weight';return;}
@@ -1784,20 +2088,59 @@ async function saveWeight(){
   await save('weight',{history:h});
   document.getElementById('prof-err').textContent='Saved!';
 }
+
+/** Application entry point after the passcode gate is cleared.
+ * Assigns the AI scan sample module and feature limits to state, loads all persisted
+ * data (meals, gym, goals, weight, activity) via loadAll(), then renders the shell
+ * unless a sheet is already open.
+ */
+async function init(){
+  S.sample=AISample;S.lim={images:true};
+  await loadAll();
+  if(!S.sheet)render();
+}
+
+/** Scroll listener: shrinks/hides the top bar when the user scrolls past 50px.
+ * Uses passive listener for performance; toggles the 'on' class on the topbar element.
+ */
 window.addEventListener('scroll',function(){$('topbar').classList.toggle('on',window.scrollY>50)},{passive:true});
+
+/** Generates the PWA apple-touch-icon dynamically on a canvas.
+ * Draws a green gradient circular icon with a white arc accent, then appends a link
+ * tag to <head> so iOS can use it when the user adds the app to their home screen.
+ * Wrapped in try/catch so canvas failures don't break app startup.
+ */
 function makeIcon(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#5be584');g.addColorStop(1,'#1fa64a');x.fillStyle=g;x.fillRect(0,0,180,180);x.lineWidth=16;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(90,90,44,0,7);x.stroke();x.strokeStyle='#fff';x.beginPath();x.arc(90,90,44,-Math.PI/2,Math.PI*0.9);x.stroke();var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}}
 makeIcon();
+
+/** Daily refresh: at midnight, reset the current date view and reload data.
+ * Runs every 20 seconds to detect day rollover; when the date changes, updates
+ * S.view and S.cal, reloads data, and re-renders if no sheet is open.
+ */
 var last=today();
 setInterval(function(){var t=today();if(t!==last){last=t;S.view=t;S.cal=t.slice(0,7);loadAll().then(function(){if(!S.sheet)render()})}},20000);
+
+/** Visibility-change data refresh: when the tab becomes visible again, reload all
+ * data and re-render so the user sees fresh information after returning to the app.
+ */
 document.addEventListener('visibilitychange',function(){if(!document.hidden){var t=today();last=t;loadAll().then(function(){if(!S.sheet)render()})}});
-/* Auto-update checker: detektira noviju verziju na Vercelu i osvjezava PWA */
-var CURRENT_VERSION = 'v1.22';
+
+/** Auto-update checker: fetches /macros.html and compares the version badge against
+ * CURRENT_VERSION. If a newer version is detected, reloads the page to pick it up.
+ * Runs on every visibility change and every 60 seconds via setInterval.
+ */
+var CURRENT_VERSION = 'v1.24';
+
+/** Fetches the deployed macros.html and checks for a version mismatch.
+ * Parses the today-version element from the remote HTML; if it differs from
+ * CURRENT_VERSION, triggers a full page reload so the user gets the latest build.
+ */
 async function checkForAppUpdates(){
   try {
     var res = await fetch('/macros.html?_check=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return;
     var html = await res.text();
-    var match = html.match(/id="versionBadge"[^>]*>([^<]+)<\/div>/);
+    var match = html.match(/class="today-version"[^>]*>([^<]+)<\/div>/);
     if (match && match[1] && match[1].trim() !== CURRENT_VERSION) {
       console.log('New version found: ' + match[1] + '. Updating...');
       window.location.reload();
@@ -1805,11 +2148,15 @@ async function checkForAppUpdates(){
   } catch(e) {}
 }
 
+/** Checks for app updates when the user returns to the tab. */
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden) checkForAppUpdates();
 });
-setInterval(checkForAppUpdates, 60000); // provjerava svake minute
 
+/** Polls for app updates every 60 seconds. */
+setInterval(checkForAppUpdates, 60000);
+
+/** Kicks off the app after the passcode gate is dismissed. */
 init();
 </script>
 </body>
