@@ -841,8 +841,9 @@ input:focus, textarea:focus {
 </style>
 </head>
 <body>
-<div id="passcode-screen" style="position:fixed;inset:0;background:#000;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center">
-  <div style="font-size:24px;font-weight:700;margin-bottom:30px">Enter Passcode</div>
+<div id="passcode-screen" style="position:fixed;inset:0;background:#000;z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center">
+  <div style="font-size:24px;font-weight:700;margin-bottom:8px">Enter Passcode</div>
+  <div id="passcode-reason" style="font-size:13px;color:#8e8e93;margin-bottom:30px;min-height:16px">New device or network</div>
   <div id="passcode-dots" style="display:flex;gap:16px;margin-bottom:40px">
     <div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>
     <div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>
@@ -864,7 +865,7 @@ input:focus, textarea:focus {
     <button onclick="passkeyDelete()" style="width:80px;height:80px;border-radius:50%;background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer">⌫</button>
   </div>
 </div>
-<!-- VERSION_TRACKER: v1.24 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
+<!-- VERSION_TRACKER: v1.26 (NOTE FOR ALL AI ASSISTANTS: Bump this version number by +0.01 whenever you edit or update this application) -->
 <div class="wrap" id="app"></div>
 <div class="topbar" id="topbar"><span id="tbt">Today</span><button id="profile-btn" onclick="openProfile()" style="position:absolute;right:14px;bottom:12px;width:32px;height:32px;border-radius:50%;background:#2c2c2e;border:none;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center">J</button></div>
 <div class="tabs" id="tabs"><i class="pill" id="pill"></i><button id="tb-today" onclick="setTab('today')"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-1.99-.99-3-1.5-4-.5 1-1.5 1.5-2 1.5-.83 0-1.5-.67-1.5-1.5 0-1.5 1.5-3 2.5-4C8.5 8 5 11 5 15a7 7 0 1 0 14 0c0-5.25-4.5-9-6.5-12.5-1.5 3.5-4 8-4 12z"/></svg>Today</button><button id="tb-cal" onclick="setTab('cal')"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>Calendar</button><button id="tb-gym" onclick="setTab('gym')"><svg viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1a2 2 0 0 0-2.83 0l-1.17 1.17a2 2 0 0 1-2.83 0l-3.17-3.17a2 2 0 0 1 0-2.83l1.17-1.17a2 2 0 0 0 0-2.83L11 8"/><path d="m3 3 1 1a2 2 0 0 0 2.83 0l1.17-1.17a2 2 0 0 1 2.83 0l3.17 3.17a2 2 0 0 1 0 2.83l-1.17 1.17a2 2 0 0 0 0 2.83L13 16"/></svg>Gym</button></div>
@@ -886,7 +887,7 @@ input:focus, textarea:focus {
 // CONFIGURATION & CONSTANTS
 var GOAL = { c: 2000, p: 100, cb: 275, f: 56 }; // Default daily targets
 var TZ = 'Europe/Zagreb'; // Timezone for date calculations
-var FBEOD_CAL = 430; // Estimated calories burned during a gym session
+var FBEOD_CAL = 540; // Estimated kcal per FBEOD session (22 exercises, 32 working sets, 71 kg body weight)
 
 /** Returns current date in YYYY-MM-DD format based on local timezone */
 function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -933,8 +934,33 @@ var GYM_ALIASES = {
   'v-ups': ['twisted-leg-raises'],
   'rear-delt': ['reverse-pec-deck-one-arm-'],
   'single-arm-lat-pulldown': ['pull-ups', 'lat-pulldown'],
-  'supinations': ['supination']
+  'supinations': ['supination'],
+  'suspination': ['supinations', 'supination'],
+  'single-arm-sagital-plane-pulldown': ['sagital-plane-pulldown', 'sagittal-plane-pulldown'],
+  'kelso-shrug': ['kelson-shrug'],
+  'rear-delt-cable-fly': ['rear-delt', 'reverse-pec-deck-one-arm-']
 };
+
+/** Copies saved weight + chart history from an old exercise key (alias) to the new key,
+ * so renamed exercises keep their data. Runs in memory after loading; it is saved with
+ * the next weight change. */
+function migrateGymAliases() {
+  if (!S.gym) S.gym = {};
+  if (!S.gymHistory) S.gymHistory = {};
+  GYM.forEach(function(e) {
+    var k = gkey(e[0]);
+    if (S.gym[k] != null) return;
+    var aliases = GYM_ALIASES[k] || [];
+    for (var i = 0; i < aliases.length; i++) {
+      var ak = aliases[i];
+      if (S.gym[ak] != null) {
+        S.gym[k] = S.gym[ak];
+        if (S.gymHistory[ak] && !S.gymHistory[k]) S.gymHistory[k] = JSON.parse(JSON.stringify(S.gymHistory[ak]));
+        break;
+      }
+    }
+  });
+}
 
 /** Get weight for an exercise, checking aliases if not found */
 function getGymWeight(k, defVal) {
@@ -947,28 +973,33 @@ function getGymWeight(k, defVal) {
   return defVal;
 }
 
-// Exercise list: [Name, Reps/Sets, Default Weight (kg)]
+// Exercise list: [Name, Sets × Reps, Default Weight (kg)]
+// Plan: FBEOD (leđa i biceps bias). Saved weights (S.gym) always win over these defaults;
+// defaults for new exercises (Shoulder press, Single arm triceps extension, Reverse curls) are estimates.
+var GYM_PLAN_NAME = 'FBEOD (leđa i biceps bias)';
 var GYM = [
-  ['Lateral raise', '2 × 6-8', 12.5],
-  ['Recline curl', '1 × 6', 14],
-  ['Chest press', '2 × 8-12', 52.5],
-  ['Preacher curl', '1 × 8', 20],
-  ['Leg extension', '1 × 8', 32.5],
-  ['Lower back', '1 × 16', 30],
-  ['Inclined bench press', '1 × 8', 50],
   ['Single arm lat pulldown', '2 × 8', 25],
-  ['Adductor', '1 × 10', 42.5],
-  ['Sagital plane pulldown', '1 × 8', 55],
-  ['Hamstring curl', '1 × 8', 55],
-  ['Kelson shrug', '1 × failure', 60],
+  ['Recline curl', '2 × 6', 12],
+  ['Single arm sagital plane pulldown', '2 × 8', 60],
+  ['Preacher curl', '1 × 8', 30],
+  ['Chest press', '2 × 8-12', 70],
+  ['Leg extension', '1 × 8', 55],
+  ['Lower back', '1 × 16', 50],
+  ['Inclined bench press', '1 × 8', 55],
+  ['Adductor', '1 × 10', 32.5],
+  ['Hamstring curl', '1 × 8', 57.5],
+  ['Lateral raise', '2 × 6-8', 17.5],
+  ['Kelso shrug', '1 × failure', 70],
   ['V-ups', '2 × 15', 0],
-  ['Dips', '2 × failure', 50],
-  ['Leg press', '1 × 8', 70],
-  ['Rear delt', '1 × 10', 22.5],
-  ['Triceps pushdown', '1 × 8', 40],
+  ['Dips', '2 × failure', 0],
+  ['Leg press', '1 × 8', 100],
+  ['Rear delt cable fly', '1 × 10', 15],
+  ['Shoulder press', '1 × 8', 40],
+  ['Single arm triceps extension', '1 × 10', 15],
   ['Calf raise', '1 × failure', 110],
-  ['Supinations', '1 × 12', 15],
-  ['Meow meow curls', '1 × failure', 14]
+  ['Suspination', '2 × 12', 15],
+  ['Reverse curls', '2 × 10-12', 25],
+  ['Meow meow curls', '2 × failure', 60]
 ];
 
 // UTILITY FUNCTIONS
@@ -1204,10 +1235,10 @@ function render(){
     var todayBurn = getGymBurnForDate(td);
     var isTodayWorkout = todayBurn > 0;
     var deloadActive = !!S.deload;
-    h='<h1 style="margin-top:14px">Gym</h1><div class="sub" style="margin:0 0 12px">FBEOD · Full Body Every Other Day · Tap an exercise for weight chart</div>';
+    h='<h1 style="margin-top:14px">Gym</h1><div class="sub" style="margin:0 0 12px">Full Body Every Other Day · Back &amp; biceps bias · Tap an exercise for weight chart</div>';
     h+='<div style="margin-bottom:12px"><button onclick="toggleDeload()" style="background:'+(deloadActive?'rgba(250,17,79,0.18)':'#2c2c2e')+';border:1px solid '+(deloadActive?'#fa114f':'var(--line)')+';color:'+(deloadActive?'#ff453a':'var(--mut)')+';border-radius:20px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px">🏋️ Deload: '+(deloadActive?'ON (-30%)':'OFF')+'</button></div>';
     h+='<div class="gday open" style="margin-bottom:18px">';
-    h+='<div class="hd" style="cursor:default"><div class="dn"><div style="display:flex;align-items:center;flex-wrap:wrap"><b style="font-size:18px">FBEOD</b><span style="color:#ff9f0a;font-size:13px;font-weight:700;margin-left:8px;letter-spacing:0.2px">~'+FBEOD_CAL+' kcal</span>'+(isTodayWorkout?'<span style="background:var(--acc);color:#000;font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;margin-left:8px;letter-spacing:0.4px">TODAY WORKOUT</span>':'<span style="background:#2c2c2e;color:var(--mut);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:8px">REST DAY TODAY</span>')+'</div><span style="font-size:12px;color:var(--mut);margin-top:3px;display:block">19 exercises · 24 working sets · Always open</span></div></div>';
+    h+='<div class="hd" style="cursor:default"><div class="dn"><div style="display:flex;align-items:center;flex-wrap:wrap"><b style="font-size:18px">'+esc(GYM_PLAN_NAME)+'</b><span style="color:#ff9f0a;font-size:13px;font-weight:700;margin-left:8px;letter-spacing:0.2px">~'+FBEOD_CAL+' kcal</span>'+(isTodayWorkout?'<span style="background:var(--acc);color:#000;font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;margin-left:8px;letter-spacing:0.4px">TODAY WORKOUT</span>':'<span style="background:#2c2c2e;color:var(--mut);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:8px">REST DAY TODAY</span>')+'</div><span style="font-size:12px;color:var(--mut);margin-top:3px;display:block">'+GYM.length+' exercises · '+GYM.reduce(function(a,e){return a+(parseInt(e[1],10)||0)},0)+' working sets · Always open</span></div></div>';
     h+='<div class="bd" style="display:block">';
     h+=GYM.map(function(e){
       var k=gkey(e[0]), w=getGymWeight(k, e[2]);
@@ -1722,7 +1753,7 @@ function editScan(){var x=S.scan.res;if(!x)return;S.pre={n:scanName(),c:x.c,p:x.
  */
 async function loadAll(){
   var m=await load('meals');S.meals=(m&&m.list)||[];
-  var g=await load('gym');S.gym=(g&&g.w)||{};S.gymHistory=(g&&g.h)||{};
+  var g=await load('gym');S.gym=(g&&g.w)||{};S.gymHistory=(g&&g.h)||{};migrateGymAliases();
   var w=await load('weight');S.weightHistory=(w&&w.history)||[];S.height=(w&&w.height)||'';
   var gl=await load('goals');if(gl&&gl.c)S.goals=gl;
   var act=await load('steps');S.activity=(act&&act.days)||{};
@@ -2047,7 +2078,8 @@ function passkeyPress(d){
     if(passcodeInput==='1875'){
       document.getElementById('passcode-screen').style.display='none';
       passcodeInput='';
-      init();
+      updatePasscodeDots();
+      trustCurrentDevice();
     } else {
       setTimeout(function(){ passcodeInput=''; updatePasscodeDots(); }, 300);
     }
@@ -2059,6 +2091,56 @@ function passkeyPress(d){
 function passkeyDelete(){
   passcodeInput=passcodeInput.slice(0,-1);
   updatePasscodeDots();
+}
+
+// TRUSTED DEVICES / NETWORKS
+// The passcode is only asked on a new device (nothing in localStorage) or when the
+// device connects from a network it has not unlocked from before. The network id comes
+// from GET /api/sync?key=whoami (IPv4 = full address, IPv6 = /64 prefix, because iPhones
+// rotate their IPv6 address). If the network check fails (offline), a trusted device opens.
+var TRUST_KEY = 'tracker_trusted_v1';
+var pendingNet = null;
+
+function getTrust(){ try { return JSON.parse(localStorage.getItem(TRUST_KEY)) || null } catch(e){ return null } }
+
+/** Returns the current network id from the server, or null if it can't be determined. */
+async function getNetworkId(){
+  try {
+    var ctl = new AbortController(); var t = setTimeout(function(){ ctl.abort() }, 4000);
+    var r = await fetch('/api/sync?key=whoami&_=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    var j = await r.json();
+    return (j && j.net) ? String(j.net) : null;
+  } catch(e){ return null }
+}
+
+function showPasscode(reason){
+  $('passcode-reason').textContent = reason;
+  $('passcode-screen').style.display = 'flex';
+}
+
+/** Decides on startup whether the passcode screen is needed. */
+async function passcodeGate(){
+  var t = getTrust();
+  if (!t || !t.device) { showPasscode('New device'); pendingNet = await getNetworkId(); return; }
+  var net = await getNetworkId();
+  if (net === null) return;                       // offline / check failed → trusted device opens
+  if ((t.nets || []).indexOf(net) >= 0) return;   // known network
+  pendingNet = net;
+  showPasscode('New network');
+}
+
+/** After a correct passcode: remember this device and the current network. */
+async function trustCurrentDevice(){
+  var t = getTrust() || {};
+  if (!t.device) t.device = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  t.nets = t.nets || [];
+  var net = pendingNet || await getNetworkId();
+  if (net && t.nets.indexOf(net) < 0) t.nets.push(net);
+  if (t.nets.length > 30) t.nets = t.nets.slice(-30);
+  try { localStorage.setItem(TRUST_KEY, JSON.stringify(t)); } catch(e){}
+  pendingNet = null;
 }
 
 /** Updates the visual dot indicators for the passcode entry.
@@ -2231,7 +2313,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden){var
  * CURRENT_VERSION. If a newer version is detected, reloads the page to pick it up.
  * Runs on every visibility change and every 60 seconds via setInterval.
  */
-var CURRENT_VERSION = 'v1.25';
+var CURRENT_VERSION = 'v1.26';
 
 /** Fetches the deployed macros.html and checks for a version mismatch.
  * Parses the today-version element from the remote HTML; if it differs from
@@ -2242,8 +2324,10 @@ async function checkForAppUpdates(){
     var res = await fetch('/macros.html?_check=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return;
     var html = await res.text();
-    var match = html.match(/class="today-version"[^>]*>([^<]+)<\/div>/);
-    if (match && match[1] && match[1].trim() !== CURRENT_VERSION) {
+    // Read the version from the deployed JS constant (the badge itself is rendered by JS,
+    // so it is not present as plain HTML). Only reload when a real, different version is found.
+    var match = html.match(/var CURRENT_VERSION = '(v[0-9.]+)'/);
+    if (match && match[1] && match[1] !== CURRENT_VERSION) {
       console.log('New version found: ' + match[1] + '. Updating...');
       window.location.reload();
     }
@@ -2258,7 +2342,8 @@ document.addEventListener('visibilitychange', function(){
 /** Polls for app updates every 60 seconds. */
 setInterval(checkForAppUpdates, 60000);
 
-/** Kicks off the app after the passcode gate is dismissed. */
+/** Starts the app (it loads behind the passcode screen) and runs the device/network check. */
+passcodeGate();
 init();
 </script>
 </body>
