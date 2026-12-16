@@ -143,26 +143,30 @@ function summary(date){
  *   cal   → shows monthly calendar grid, calorie chart, stats, selected-day summary
  */
 function render(){
+  if(applyViewMode()){renderDesk();return}
   bi=0;var h='';
   if(S.tab==='today'){
     var g=S.goals;
     h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g'+syncMark('goals')+'</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
-    h+='<div class="today-version">Tracker ' + CURRENT_VERSION + '</div>';
+    h+=weekStripHtml();
+    h+='<div class="today-version">Tracker ' + CURRENT_VERSION + (window.innerWidth>=700||viewPref()==='mobile'?' · <a href="#" onclick="setView(\'desk\');return false">Desktop layout</a>':'') + '</div>';
     h+='<button class="fab" onclick="openSheet()" aria-label="Add meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>';
   }else if(S.tab==='gym'){
     var td = today();
     var todayBurn = getGymBurnForDate(td);
     var isTodayWorkout = todayBurn > 0;
     var deloadActive = !!S.deload;
-    h='<h1 style="margin-top:14px">Gym</h1><div class="sub" style="margin:0 0 12px">Full Body Every Other Day · Back &amp; biceps bias · Tap an exercise for weight chart</div>';
-    h+='<div style="margin-bottom:12px"><button onclick="toggleDeload()" style="background:'+(deloadActive?'rgba(250,17,79,0.18)':'#2c2c2e')+';border:1px solid '+(deloadActive?'#fa114f':'var(--line)')+';color:'+(deloadActive?'#ff453a':'var(--mut)')+';border-radius:20px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px">🏋️ Deload: '+(deloadActive?'ON (-30%)':'OFF')+'</button></div>';
+    var sets=GYM.reduce(function(a,e){return a+(parseInt(e[1],10)||0)},0);
+    h='<h1 style="margin-top:14px">Gym</h1>';
+    h+='<div class="gym-top"><div class="gym-today'+(isTodayWorkout?' on':'')+'"><b>'+(isTodayWorkout?'Workout day':'Rest day')+'</b><span>'+(isTodayWorkout?'~'+FBEOD_CAL+' kcal burned':'Next workout tomorrow')+'</span></div>'+
+      '<button class="gym-dl'+(deloadActive?' on':'')+'" onclick="toggleDeload()">Deload '+(deloadActive?'ON · −30%':'off')+'</button></div>';
     h+='<div class="gday open" style="margin-bottom:18px">';
-    h+='<div class="hd" style="cursor:default"><div class="dn"><div style="display:flex;align-items:center;flex-wrap:wrap"><b style="font-size:18px">'+esc(GYM_PLAN_NAME)+'</b><span style="color:#ff9f0a;font-size:13px;font-weight:700;margin-left:8px;letter-spacing:0.2px">~'+FBEOD_CAL+' kcal</span>'+(isTodayWorkout?'<span style="background:var(--acc);color:#000;font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;margin-left:8px;letter-spacing:0.4px">TODAY WORKOUT</span>':'<span style="background:#2c2c2e;color:var(--mut);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:8px">REST DAY TODAY</span>')+'</div><span style="font-size:12px;color:var(--mut);margin-top:3px;display:block">'+GYM.length+' exercises · '+GYM.reduce(function(a,e){return a+(parseInt(e[1],10)||0)},0)+' working sets · Always open</span></div></div>';
+    h+='<div class="hd" style="cursor:default"><div class="dn"><b style="font-size:17px">'+esc(GYM_PLAN_NAME)+'</b><span style="font-size:12px;color:var(--mut);margin-top:3px;display:block">'+GYM.length+' exercises · '+sets+' working sets · tap an exercise for its chart</span></div></div>';
     h+='<div class="bd" style="display:block">';
     h+=GYM.map(function(e){
-      var k=gkey(e[0]), w=getGymWeight(k, e[2]);
+      var k=gkey(e[0]), w=getGymWeight(k, e[2]), ch=gymChange(k, w, 4);
       if(deloadActive) w = Math.round(w * 0.7);
       var stp=(w==null||w===0)?'<button onclick="event.stopPropagation();adjW(\''+k+'\','+e[2]+',2.5)" style="padding:0 8px;width:auto;border-radius:8px;font-size:12px;font-weight:700">BW</button>':'<button onclick="event.stopPropagation();adjW(\''+k+'\','+e[2]+',-2.5)">−</button><div class="w">'+w+'<small>kg</small></div><button onclick="event.stopPropagation();adjW(\''+k+'\','+e[2]+',2.5)">+</button>';
       if (k === 'v-ups' && (w == null || w === 0)) {
@@ -170,7 +174,7 @@ function render(){
       }
       stp = syncMark('gym:' + k) + stp;
       return '<div class="gex" onclick="openExerciseChart(\''+k+'\',\''+esc(e[0])+'\','+(w!=null?w:(e[2]!=null?e[2]:0))+',\''+esc(e[1])+'\')" style="cursor:pointer">'+
-        '<div class="t"><b>'+esc(e[0])+' <svg style="display:inline-block;vertical-align:middle;margin-left:3px;opacity:0.45" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></b><span>'+esc(e[1])+'</span></div>'+
+        '<div class="t"><b>'+esc(e[0])+' <svg style="display:inline-block;vertical-align:middle;margin-left:3px;opacity:0.45" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></b><span>'+esc(e[1])+(ch?' · '+gymChangeHtml(ch):'')+'</span></div>'+
         '<div class="stp">'+stp+'</div>'+
       '</div>';
     }).join('');
@@ -179,7 +183,7 @@ function render(){
     var y=+S.cal.slice(0,4),mo=+S.cal.slice(5,7),first=new Date(y,mo-1,1),dim=new Date(y,mo,0).getDate();
     var off=(first.getDay()+6)%7,mData=S.months[S.cal]||{},td=today();
     var burnActive = !!S.includeBurned;
-    h='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;margin-bottom:12px"><h1 style="margin:0">Calendar</h1><button onclick="toggleBurnedCal()" style="background:'+(burnActive?'rgba(250,17,79,0.18)':'#2c2c2e')+';border:1px solid '+(burnActive?'#fa114f':'var(--line)')+';color:'+(burnActive?'#ff453a':'var(--mut)')+';border-radius:20px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px">🔥 Burned: '+(burnActive?'ON (Net)':'OFF (Food)')+'</button></div><div class="card"><div class="nav"><button onclick="moveMonth(-1)">‹</button><b>'+first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</b><button onclick="moveMonth(1)">›</button></div><div class="cal">';
+    h='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;margin-bottom:4px"><h1 style="margin:0">Calendar</h1><div class="pf-rg cal-mode"><button class="'+(burnActive?'':'on')+'" onclick="if(S.includeBurned)toggleBurnedCal()">Food</button><button class="'+(burnActive?'on':'')+'" onclick="if(!S.includeBurned)toggleBurnedCal()">Net</button></div></div><div class="cal-hint">'+(burnActive?'Showing <b>net</b> calories: food eaten minus calories burned (steps + gym).':'Showing calories <b>eaten</b> from food only.')+'</div><div class="card"><div class="nav"><button onclick="moveMonth(-1)">‹</button><b>'+first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</b><button onclick="moveMonth(1)">›</button></div><div class="cal">';
     ['M','T','W','T','F','S','S'].forEach(function(d){h+='<div class="h">'+d+'</div>'});
     for(var i=0;i<off;i++)h+='<button class="no" disabled></button>';
     for(var d=1;d<=dim;d++){
@@ -200,3 +204,21 @@ function render(){
   $('app').querySelectorAll('circle[data-o]').forEach(function(e){e.style.strokeDashoffset=e.dataset.o;S.pw[e.dataset.k]=e.dataset.o});
   $('tbt').textContent=S.tab==='today'?'Today':S.tab==='cal'?'Calendar':'Gym';
 }
+
+// THIS WEEK STRIP (phone Today screen, v1.32)
+/** Mon–Sun mini bars of calories eaten vs goal; tap a day to open it in the Calendar. */
+function weekStripHtml(){
+  var td=today(),mon=getWeekMonday(td),g=S.goals.c,cols='',sum=0,n=0,names=['M','T','W','T','F','S','S'];
+  for(var i=0;i<7;i++){
+    var d=pfAddDays(mon,i),l=dayList(d),c=l.length?tot(l).c:0,fut=d>td;
+    if(l.length&&d!==td){sum+=c;n++}
+    var pc=Math.min(100,g?c/g*100:0),col=c>g*1.1?'#ff9f0a':'var(--acc)';
+    cols+='<button class="wk-d'+(d===td?' td':'')+(fut?' fut':'')+'" onclick="openCalDay(\''+d+'\')"><div class="wk-v">'+(l.length?(c>=1000?(Math.round(c/100)/10)+'k':r(c)):'')+'</div><div class="wk-b"><i style="height:'+pc+'%;background:'+col+'"></i></div><div class="wk-n">'+names[i]+'</div></button>';
+  }
+  var avg=n?r(sum/n):null;
+  return '<div class="sec">This week</div><div class="card wk">'+
+    '<div class="wk-h"><span>'+(avg==null?'No finished days logged yet':'Avg <b>'+avg+'</b> kcal/day')+'</span>'+(avg==null?'':'<span style="color:'+(avg>g*1.1?'#ff9f0a':avg<g*0.9?'var(--mut)':'var(--acc)')+'">'+(avg>g?'+':'')+(avg-g)+' vs goal</span>')+'</div>'+
+    '<div class="wk-row">'+cols+'</div><div class="wk-f">Bar full = daily goal · tap a day to open it</div></div>';
+}
+/** Opens the Calendar tab on a given day. */
+async function openCalDay(d){S.tab='cal';S.view=d;S.cal=d.slice(0,7);if(!S.months[S.cal])await loadMonth(S.cal);syncTabs();render();window.scrollTo(0,0)}
