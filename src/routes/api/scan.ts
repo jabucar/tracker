@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isAuthorized, unauthorized } from "@/lib/auth.server";
 
 export const Route = createFileRoute("/api/scan")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        if (!(await isAuthorized(request))) return unauthorized();
         const geminiKey = process.env["GEMINI_API_KEY"] || process.env["GOOGLE_API_KEY"];
         if (!geminiKey) return Response.json({ error: "GEMINI_API_KEY is not set in environment" }, { status: 500 });
 
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/api/scan")({
         }
       },
       POST: async ({ request }) => {
+        if (!(await isAuthorized(request))) return unauthorized();
         const geminiKey = process.env["GEMINI_API_KEY"] || process.env["GOOGLE_API_KEY"];
         const openRouterKey = process.env["OPENROUTER_API_KEY"];
         const openAiKey = process.env["OPENAI_API_KEY"];
