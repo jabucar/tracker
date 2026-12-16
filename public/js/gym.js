@@ -275,3 +275,35 @@ function openExerciseChart(k, name, currentW, reps){
 
   $('modal').innerHTML = '<div class="ov" onclick="if(event.target===this)closeSheet()">' + sheetHtml + '</div>';
 }
+
+// GYM PROGRESS HELPERS (v1.32, used by the Gym tab and the desktop dashboard)
+/** Weight change (kg) for an exercise compared with `weeks` weeks ago (or its first record). null if no history. */
+function gymChange(k, cur, weeks) {
+  var h = (S.gymHistory && S.gymHistory[k]) || [];
+  if (!h.length) return null;
+  var cutoff = getOffsetWeek(getWeekMonday(today()), -weeks), base = null;
+  h.forEach(function(p) { var wk = p.week || getWeekMonday(p.date || today()); if (wk <= cutoff) base = p.w; });
+  if (base == null) base = h[0].w;
+  var d = Math.round((cur - base) * 2) / 2;
+  return d;
+}
+/** Weekly weights for the last `n` weeks (carried forward between records), ending with the current weight. */
+function gymSeries(k, cur, n) {
+  var h = (S.gymHistory && S.gymHistory[k]) || [];
+  if (!h.length) return [];
+  var map = {}; h.forEach(function(p) { map[p.week || getWeekMonday(p.date || today())] = p.w; });
+  var thisMon = getWeekMonday(today()), out = [], last = null;
+  Object.keys(map).sort().forEach(function(wk) { if (wk < getOffsetWeek(thisMon, -(n - 1))) last = map[wk]; });
+  for (var i = n - 1; i >= 0; i--) {
+    var wk = getOffsetWeek(thisMon, -i);
+    if (map[wk] != null) last = map[wk];
+    if (last != null) out.push(last);
+  }
+  if (out.length) out[out.length - 1] = cur;
+  return out;
+}
+/** "+5 kg / 4 wk" label coloured green (up) or orange (down). */
+function gymChangeHtml(ch) {
+  if (!ch) return '';
+  return '<span style="color:' + (ch > 0 ? 'var(--acc)' : '#ff9f0a') + ';font-weight:700">' + (ch > 0 ? '+' : '−') + Math.abs(ch) + ' kg in 4 wk</span>';
+}
