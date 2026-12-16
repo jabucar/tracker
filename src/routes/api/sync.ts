@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isAuthorized, unauthorized, unlock, clientIp } from "@/lib/auth.server";
 
 const GIST_ID = "d44df50f96d68a91d797e79e2443cc91";
 const GH_TOKEN = process.env["GH_SYNC_TOKEN"] ?? "";
@@ -60,14 +61,14 @@ export const Route = createFileRoute("/api/sync")({
         // GET /api/sync?key=whoami → { net } network id used by the app's passcode gate
         // (IPv4: full address, IPv6: first 4 groups = /64, because devices rotate IPv6 suffixes)
         if (new URL(request.url).searchParams.get("key") === "whoami") {
-          const fwd = request.headers.get("x-forwarded-for") || "";
-          const ip = (fwd.split(",")[0] || request.headers.get("x-real-ip") || "").trim();
+          const ip = clientIp(request);
           return Response.json(
             { net: ip ? networkId(ip) : null },
             { headers: { "Cache-Control": "no-store" } },
           );
         }
         if (!GH_TOKEN) return Response.json({ error: "Not configured" }, { status: 500 });
+        if (!(await isAuthorized(request))) return unauthorized();
         const url = new URL(request.url);
         const key = url.searchParams.get("key");
         if (!key) return Response.json({ error: "Missing key" }, { status: 400 });
@@ -100,14 +101,25 @@ export const Route = createFileRoute("/api/sync")({
         const body = (await request.json().catch(() => null)) as any;
         if (body === null) return Response.json({ error: "Invalid body" }, { status: 400 });
 
+        // POST /api/sync?key=unlock  body: { passcode } → { token } (see src/lib/auth.server.ts)
+        if (key === "unlock") {
+          const r = await unlock(request, body?.passcode);
+          return r.ok
+            ? Response.json({ token: r.token }, { headers: { "Cache-Control": "no-store" } })
+            : Response.json({ error: r.error }, { status: r.status });
+        }
+
+        // iPhone Shortcuts post steps/calories here without a token, so these three keys
+        // stay writable (write-only, merged into per-day numbers). Everything else needs one.
+        const shortcutKey = key === "steps" || key === "calories" || key === "activity";
+        if (!shortcutKey && !(await isAuthorized(request))) return unauthorized();
+
         const filename = `${key}.json`;
         let payloadToSave: any = body;
 
         // Activity sync (Shortcuts calories / steps)
         const isActivitySync =
-          key === "steps" ||
-          key === "calories" ||
-          key === "activity" ||
+          shortcutKey ||
           (body && (body.cal !== undefined || body.active_calories !== undefined || body.steps !== undefined));
 
         if (isActivitySync && body && typeof body === "object" && !Array.isArray(body)) {
