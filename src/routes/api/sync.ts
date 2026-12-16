@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { isAuthorized, unauthorized, unlock, clientIp } from "@/lib/auth.server";
+import { isAuthorized, unauthorized, unlock, clientIp, passcodeLength } from "@/lib/auth.server";
 
 const GIST_ID = "d44df50f96d68a91d797e79e2443cc91";
 const GH_TOKEN = process.env["GH_SYNC_TOKEN"] ?? "";
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/sync")({
         if (new URL(request.url).searchParams.get("key") === "whoami") {
           const ip = clientIp(request);
           return Response.json(
-            { net: ip ? networkId(ip) : null },
+            { net: ip ? networkId(ip) : null, len: passcodeLength() },
             { headers: { "Cache-Control": "no-store" } },
           );
         }

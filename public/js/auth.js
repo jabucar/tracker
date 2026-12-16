@@ -26,6 +26,10 @@ var AISample={
 var AUTH_KEY = 'tracker_token_v1';
 var passcodeInput='';
 var passcodeBusy=false;
+// The passcode can be 4–8 digits. The server reports the length in GET /api/sync?key=whoami
+// (it is remembered here), so the app knows when the code is complete.
+var PC_LEN_KEY = 'tracker_pc_len';
+function pcLen(){ try { var n = parseInt(localStorage.getItem(PC_LEN_KEY), 10); return n >= 4 && n <= 8 ? n : 4; } catch(e){ return 4 } }
 
 function getToken(){ try { return localStorage.getItem(AUTH_KEY) || '' } catch(e){ return '' } }
 /** Adds the auth token header to a headers object. */
@@ -43,10 +47,10 @@ function authExpired(){
  * @param {string} d - Single digit character
  */
 async function passkeyPress(d){
-  if(passcodeBusy || passcodeInput.length>=4) return;
+  if(passcodeBusy || passcodeInput.length>=pcLen()) return;
   passcodeInput+=d;
   updatePasscodeDots();
-  if(passcodeInput.length<4) return;
+  if(passcodeInput.length<pcLen()) return;
   passcodeBusy=true;
   var res=null, j={};
   try {
@@ -96,6 +100,7 @@ async function getNetworkId(){
     clearTimeout(t);
     if (!r.ok) return null;
     var j = await r.json();
+    if (j && j.len >= 4 && j.len <= 8) { try { localStorage.setItem(PC_LEN_KEY, String(j.len)); } catch(e){} updatePasscodeDots(); }
     return (j && j.net) ? String(j.net) : null;
   } catch(e){ return null }
 }
@@ -103,6 +108,8 @@ async function getNetworkId(){
 function showPasscode(reason){
   $('passcode-reason').textContent = reason;
   $('passcode-screen').style.display = 'flex';
+  updatePasscodeDots();
+  getNetworkId();   // refreshes the passcode length in case it was changed
 }
 
 /** Decides on startup whether the passcode screen is needed. */
@@ -133,6 +140,8 @@ async function trustCurrentDevice(){
  * Shows filled dots for entered digits and dimmed dots for remaining positions.
  */
 function updatePasscodeDots(){
-  var dots=document.querySelectorAll('#passcode-dots div');
+  var box=document.getElementById('passcode-dots'), n=pcLen();
+  if(box.children.length!==n){ var h=''; for(var i=0;i<n;i++) h+='<div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>'; box.innerHTML=h; }
+  var dots=box.querySelectorAll('div');
   dots.forEach(function(dot,i){ dot.style.background = i<passcodeInput.length ? '#fff' : '#3a3a3c'; });
 }
