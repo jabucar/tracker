@@ -53,6 +53,8 @@ var S = {
   gym: {},           // Current gym weights by exercise key
   gymOpen: {},       // Accordion state in Gym tab
   gymHistory: {},    // Weight history for charts
+  gymLog: {},        // Logged workouts by date: { 'YYYY-MM-DD': { t: time logged } }
+  gymReorder: false, // Gym tab: rearrange mode on/off
   includeBurned: (function() {
     try { var v = localStorage.getItem('cal_include_burned'); return v === null ? true : v === '1' }
     catch(e) { return true }
@@ -88,7 +90,7 @@ function migrateGymAliases() {
   if (!S.gym) S.gym = {};
   if (!S.gymHistory) S.gymHistory = {};
   GYM.forEach(function(e) {
-    var k = gkey(e[0]);
+    var k = exKey(e);
     if (S.gym[k] != null) return;
     var aliases = GYM_ALIASES[k] || [];
     for (var i = 0; i < aliases.length; i++) {
@@ -117,7 +119,7 @@ function getGymWeight(k, defVal) {
 // Plan: FBEOD (leđa i biceps bias). Saved weights (S.gym) always win over these defaults;
 // defaults for new exercises (Shoulder press, Single arm triceps extension, Reverse curls) are estimates.
 var GYM_PLAN_NAME = 'FBEOD (leđa i biceps bias)';
-var GYM = [
+var GYM_DEFAULT = [
   ['Single arm lat pulldown', '2 × 8', 25],
   ['Recline curl', '2 × 6', 12],
   ['Single arm sagital plane pulldown', '2 × 8', 60],
@@ -141,6 +143,17 @@ var GYM = [
   ['Reverse curls', '2 × 10-12', 25],
   ['Meow meow curls', '2 × failure', 60]
 ];
+// The plan the app uses. v1.33: it can be edited in the app (rename, sets × reps, add,
+// remove, reorder) and is saved with the gym data as `plan` (see sync.js applyData).
+// Each entry: [Name, Sets × Reps, Default Weight, key]. The key (4th item) stays the same
+// when the exercise is renamed, so its weight and chart history are kept.
+var GYM = gymDefaultPlan();
+function gymDefaultPlan() { return GYM_DEFAULT.map(function(e) { return [e[0], e[1], e[2], gkey(e[0])]; }); }
+/** Storage key of an exercise (weights and history are saved under it). */
+function exKey(e) { return e[3] || gkey(e[0]); }
+// From this date the gym burn is only counted on days with a logged workout
+// (before it, the every-other-day schedule is used, as in older versions).
+var GYM_LOG_START = '2026-12-16';
 
 // UTILITY FUNCTIONS
 /** Creates a URL-friendly key from a string */

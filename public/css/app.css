@@ -1089,3 +1089,83 @@ body.desk { padding-bottom: 0; }
   .dk-grid { grid-template-columns: 1fr; }
   .dk-c { grid-template-columns: 1fr; }
 }
+
+/* ===== v1.33: workout editing, rearranging, logging ===== */
+:root { --gl: #0a84ff; }
+/* Logged workout days: blue outline (calendar, desktop calendar, week strip) */
+.cal button.gl { outline: 2px solid var(--gl); outline-offset: 2px; }
+.cal-legend { display: flex; justify-content: center; gap: 14px; margin-top: 12px; font-size: 11px; color: var(--mut); font-weight: 600; }
+.cal-legend span, .dk-legend .gl-dot { display: inline-flex; align-items: center; gap: 6px; }
+.gl-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--gl); background: transparent !important; }
+.wk-d.gl .wk-b { outline: 2px solid var(--gl); outline-offset: 2px; }
+.wk-d.gl .wk-n { color: var(--gl); }
+.wk-d.gl.td .wk-n { color: var(--acc); }
+.gl-txt { color: var(--gl); }
+
+/* Rearrange button + mode */
+.gro-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; background: #2c2c2e; border: 0; color: #fff; border-radius: 16px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gro-btn.on { background: var(--gl); }
+.glist { position: relative; }
+.ghandle { width: 52px; height: 40px; margin-right: -8px; display: flex; align-items: center; justify-content: center; color: #c7c7cc; border-radius: 10px; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ghandle:active { cursor: grabbing; background: rgba(255,255,255,0.08); }
+.reorder .gex { -webkit-user-select: none; user-select: none; }
+.reorder .gex .t { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.reorder .gex .t b { flex: 1 1 auto; min-width: 0; }
+.reorder .gex .t span { flex-basis: 100%; padding-left: 32px; margin-top: -2px; }
+.gnum { font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: #2c2c2e; color: var(--mut); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.glist.dragging .gex { transition: transform 0.18s cubic-bezier(0.2,0.8,0.2,1); }
+.glist .gex.drag { transition: none !important; position: relative; z-index: 3; background: #2c2c2e; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); margin: 0 -10px; padding-left: 10px; padding-right: 10px; }
+.gadd { width: 100%; margin-top: 8px; background: none; border: 1px dashed #3a3a3c; color: var(--mut); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.gadd:active { background: rgba(255,255,255,0.05); }
+
+/* Exercise edit sheet */
+.gx-ed { background: #1c1c1e; border-radius: 14px; padding: 4px 14px; margin-bottom: 14px; }
+.gx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 0.5px solid var(--line); }
+.gx-row:first-child { border-top: 0; }
+.gx-row > span { font-size: 14px; font-weight: 600; color: #fff; }
+.gx-ctl { display: flex; align-items: center; gap: 8px; }
+.gx-ctl button { background: #2c2c2e; border: 1px solid var(--line); color: #fff; width: 34px; height: 34px; border-radius: 10px; font-size: 18px; font-weight: 700; cursor: pointer; }
+.gx-ctl input { width: 76px; height: 34px; border: 1px solid var(--line); background: #000; color: #fff; border-radius: 10px; font-size: 16px; font-weight: 700; text-align: center; padding: 0 6px; margin: 0; }
+.gx-ctl b { min-width: 40px; text-align: center; font-size: 17px; }
+.gx-ctl em { font-style: normal; font-size: 14px; color: var(--mut); font-weight: 600; }
+.gx-namein { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--line); background: #000; color: #fff; border-radius: 10px; font-size: 16px; font-weight: 600; padding: 0 10px; margin: 0; }
+.gx-namein.bad { border-color: #ff453a; }
+.gx-hint { font-size: 11px; color: #636366; margin: -4px 0 8px; }
+.gx-del { display: block; width: 100%; margin-top: 10px; background: none; border: 0; color: #ff453a; font-size: 14px; font-weight: 600; padding: 10px; cursor: pointer; }
+.gx-del.arm { background: rgba(255,69,58,0.15); border-radius: 12px; font-weight: 800; }
+
+/* Log workout card */
+.glog { background: var(--card); border: 0.5px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 18px; text-align: center; }
+.glog.is-done { border-color: rgba(10,132,255,0.5); box-shadow: 0 0 0 1px rgba(10,132,255,0.25), 0 0 30px rgba(10,132,255,0.12); }
+.glog-day { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+.glog-day b { font-size: 17px; color: var(--mut); }
+.glog-day.on b { color: var(--acc); }
+.glog-day span { font-size: 12px; color: var(--mut); }
+.glog-btn { position: relative; overflow: visible; width: 100%; height: 58px; border: 0; border-radius: 18px; cursor: pointer; color: #fff; font-size: 18px; font-weight: 800; letter-spacing: -0.2px;
+  background: linear-gradient(180deg, #2b95ff, #0a6fe0); box-shadow: 0 6px 0 #0050a8, 0 10px 24px rgba(10,132,255,0.35); transition: transform 0.08s, box-shadow 0.08s; -webkit-tap-highlight-color: transparent; }
+.glog-btn.rest { background: linear-gradient(180deg, #3a3a3c, #2c2c2e); box-shadow: 0 6px 0 #1a1a1c, 0 10px 20px rgba(0,0,0,0.4); color: #e5e5ea; }
+.glog-btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #0050a8, 0 4px 12px rgba(10,132,255,0.3); }
+.glog-btn.rest:active { box-shadow: 0 1px 0 #1a1a1c; }
+.glog-fill { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; pointer-events: none; }
+.glog-fill::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: #30d158; transform: translate(-50%,-50%) scale(0); }
+.glog-btn.go { transform: translateY(5px); box-shadow: 0 1px 0 #0050a8; animation: glog-bounce 0.55s 0.12s cubic-bezier(0.3,1.6,0.5,1) both; }
+.glog-btn.go .glog-fill::after { animation: glog-wave 0.5s ease-out forwards; }
+.glog-lbl { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 9px; }
+.glog-ck { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #0a84ff; align-items: center; justify-content: center; }
+.glog-btn .glog-ck { color: #1fa64a; animation: glog-pop 0.45s 0.15s cubic-bezier(0.3,1.8,0.5,1) both; }
+.glog-ck svg path { stroke-dasharray: 24; stroke-dashoffset: 0; }
+.glog-btn .glog-ck svg path { animation: glog-draw 0.35s 0.3s ease-out both; }
+.glog-p { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; z-index: 2; animation: glog-burst 0.9s cubic-bezier(0.1,0.8,0.3,1) forwards; }
+.glog-done { display: flex; align-items: center; justify-content: center; gap: 10px; height: 58px; border-radius: 18px; background: rgba(10,132,255,0.14); color: #5ac8fa; font-size: 18px; font-weight: 800; }
+.glog-undo { margin-top: 8px; background: none; border: 0; color: var(--mut); font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px 12px; }
+.glog-wk { font-size: 12px; color: #636366; margin-top: 10px; }
+@keyframes glog-wave { to { transform: translate(-50%,-50%) scale(60); } }
+@keyframes glog-bounce { 0% { transform: translateY(5px) scale(1); } 50% { transform: translateY(0) scale(1.04); } 100% { transform: translateY(0) scale(1); box-shadow: 0 6px 0 #1a7f37, 0 10px 24px rgba(48,209,88,0.35); } }
+@keyframes glog-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes glog-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes glog-burst { 0% { transform: translate(-50%,-50%) scale(1); opacity: 1; } 100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(220deg) scale(0.4); opacity: 0; } }
+
+/* Desktop gym card */
+.dk-gymbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 6px; }
+.dk-c .glog { background: #1c1c1e; margin: 0 0 12px; padding: 14px; }
+.dk-gym.reorder .gex { cursor: default; }

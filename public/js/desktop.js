@@ -312,7 +312,7 @@ function deskInsights(){
       (p.goal === 'cut' && rate > -0.05 ? ' You\'re set to cut, so a slightly lower intake would get it moving.' : p.goal === 'bulk' && rate < 0.05 ? ' You\'re set to bulk, so a bit more food would help.' : ''));
   }
   var wk = 0; for (var i = 0; i < 7; i++) if (getGymBurnForDate(pfAddDays(today(), -i)) > 0) wk++;
-  out.push('🏋️ ' + wk + ' workouts in the last 7 days on the every-other-day plan. ' + (getGymBurnForDate(today()) > 0 ? 'Today is a workout day.' : 'Today is a rest day.'));
+  out.push('🏋️ ' + wk + ' workout' + (wk === 1 ? '' : 's') + ' in the last 7 days. ' + (isScheduledWorkout(today()) ? 'Today is a workout day' + (S.gymLog && S.gymLog[today()] ? ' and it\'s logged.' : ', not logged yet.') : 'Today is a rest day.'));
   if (!out.length) out.push('Log a few days of food and weight to see insights here.');
   return dkCard('Insights', '', '<ul class="dk-ins">' + out.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul>');
 }
@@ -332,7 +332,8 @@ function deskCalendar(){
       var over = x.c > g * 1.1;
       st = ' style="background:' + (over ? 'rgba(255,159,10,0.55)' : 'color-mix(in srgb,var(--acc) ' + Math.round(22 + 50 * Math.min(1, x.c / g)) + '%,transparent)') + '"';
     }
-    h += '<button class="' + (ds === td ? 'td ' : '') + (ds === S.view ? 'sel' : '') + '"' + st + ' onclick="deskPick(\'' + ds + '\')" title="' + (x.n ? nf(x.c) + ' kcal' : 'nothing logged') + '">' + d + '</button>';
+    var gl = S.gymLog && S.gymLog[ds];
+    h += '<button class="' + (ds === td ? 'td ' : '') + (ds === S.view ? 'sel ' : '') + (gl ? 'gl' : '') + '"' + st + ' onclick="deskPick(\'' + ds + '\')" title="' + (x.n ? nf(x.c) + ' kcal' : 'nothing logged') + (gl ? ' · workout logged' : '') + '">' + d + '</button>';
   }
   h += '</div>';
   var nav = '<div class="nav"><button onclick="moveMonth(-1)">‹</button><b>' + first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</b><button onclick="moveMonth(1)">›</button></div>';
@@ -341,7 +342,7 @@ function deskCalendar(){
     '<div><div class="dk-k">Target</div><b>' + onT + '/' + logged + '</b></div>' +
     '<div><div class="dk-k">Burned</div><b>' + nf(burn) + '</b></div>' +
     '<div><div class="dk-k">Gym</div><b>' + gymN + '</b></div></div>' +
-    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,159,10,0.55)"></i>Over by 10%+</span></div>';
+    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,159,10,0.55)"></i>Over by 10%+</span><span><i class="gl-dot"></i>Workout logged</span></div>';
   return '<div class="card dk-card" style="margin-top:4px">' + nav + h + stats + '</div>';
 }
 
@@ -382,30 +383,32 @@ function deskWeight(){
 
 /* ---------- Gym ---------- */
 function deskGym(){
-  var td = today(), isW = getGymBurnForDate(td) > 0, dl = !!S.deload, up = 0, total = 0, rows = '';
-  var next = isW ? 'today' : 'tomorrow';
-  GYM.forEach(function(e){
-    var k = gkey(e[0]), w0 = getGymWeight(k, e[2]), w = dl ? Math.round(w0 * 0.7) : w0, ch = gymChange(k, w0, 4);
+  var td = today(), sched = isScheduledWorkout(td), lg = S.gymLog && S.gymLog[td], dl = !!S.deload, ro = !!S.gymReorder, up = 0, total = 0, rows = '';
+  GYM.forEach(function(e, i){
+    var k = exKey(e), w0 = getGymWeight(k, e[2] || 0), w = dl ? Math.round(w0 * 0.7) : w0, ch = gymChange(k, w0, 4);
     total++; if (ch != null && ch > 0) up++;
     var hist = gymSeries(k, w0, 8), spark = '';
     if (hist.length > 1) {
       var mn = Math.min.apply(null, hist), mx = Math.max.apply(null, hist), rg = mx - mn || 1;
       spark = '<svg viewBox="0 0 60 20" width="60" height="20"><polyline points="' + hist.map(function(v, i){ return (i / (hist.length - 1) * 58 + 1).toFixed(1) + ',' + (18 - (v - mn) / rg * 16).toFixed(1); }).join(' ') + '" fill="none" stroke="' + (ch > 0 ? 'var(--acc)' : '#8e8e93') + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
     }
-    var stp = w0 === 0 ? '<button onclick="event.stopPropagation();adjW(\'' + k + '\',' + e[2] + ',2.5)" style="width:auto;padding:0 8px;border-radius:8px;font-size:12px">BW</button>' :
-      '<button onclick="event.stopPropagation();adjW(\'' + k + '\',' + e[2] + ',-2.5)">−</button><div class="w">' + w + '<small>kg</small></div><button onclick="event.stopPropagation();adjW(\'' + k + '\',' + e[2] + ',2.5)">+</button>';
-    rows += '<div class="gex dk-gex" onclick="openExerciseChart(\'' + k + '\',\'' + esc(e[0]).replace(/'/g, '&#39;') + '\',' + w0 + ',\'' + esc(e[1]) + '\')">' +
-      '<div class="t"><b>' + esc(e[0]) + '</b><span>' + esc(e[1]) + (ch ? ' · ' + gymChangeHtml(ch) : '') + '</span></div>' +
-      '<div class="dk-spark">' + spark + '</div><div class="stp">' + syncMark('gym:' + k) + stp + '</div></div>';
+    var stp = ro ? gymHandleHtml(i) : syncMark('gym:' + k) + (w0 === 0 ? '<button onclick="event.stopPropagation();adjW(\'' + k + '\',' + (e[2] || 0) + ',2.5)" style="width:auto;padding:0 8px;border-radius:8px;font-size:12px">BW</button>' :
+      '<button onclick="event.stopPropagation();adjW(\'' + k + '\',' + (e[2] || 0) + ',-2.5)">−</button><div class="w">' + w + '<small>kg</small></div><button onclick="event.stopPropagation();adjW(\'' + k + '\',' + (e[2] || 0) + ',2.5)">+</button>');
+    rows += '<div class="gex dk-gex" data-i="' + i + '"' + (ro ? ' style="cursor:default"' : ' onclick="openExerciseChart(\'' + k + '\')"') + '>' +
+      '<div class="t">' + (ro ? '<i class="gnum">' + (i + 1) + '</i>' : '') + '<b>' + esc(e[0]) + '</b><span>' + esc(e[1]) + (ch && !ro ? ' · ' + gymChangeHtml(ch) : '') + '</span></div>' +
+      (ro ? '' : '<div class="dk-spark">' + spark + '</div>') + '<div class="stp">' + stp + '</div></div>';
   });
-  var head = '<div class="dk-mini" style="margin:0 0 6px">' +
-    '<div><div class="dk-k">Today</div><b style="color:' + (isW ? 'var(--acc)' : 'var(--mut)') + '">' + (isW ? 'Workout' : 'Rest') + '</b></div>' +
-    '<div><div class="dk-k">Next</div><b>' + next + '</b></div>' +
+  var head = '<div class="dk-mini" style="margin:0 0 10px">' +
+    '<div><div class="dk-k">Today</div><b style="color:' + (sched ? 'var(--acc)' : 'var(--mut)') + '">' + (sched ? 'Workout' : 'Rest') + '</b></div>' +
+    '<div><div class="dk-k">This week</div><b style="color:#0a84ff">' + gymWeekCount() + ' logged</b></div>' +
     '<div><div class="dk-k" title="Exercises with a heavier weight than 4 weeks ago">Improved</div><b>' + up + '/' + total + '</b></div>' +
     '<div><div class="dk-k">Burn</div><b>~' + FBEOD_CAL + '</b></div></div>' +
-    '<div class="dk-foot" style="margin:0 0 6px">' + esc(GYM_PLAN_NAME) + ' · ' + GYM.reduce(function(a, e){ return a + (parseInt(e[1], 10) || 0); }, 0) + ' working sets · click an exercise for its chart</div>';
+    gymLogHtml() +
+    '<div class="dk-gymbar"><div class="dk-foot" style="margin:0">' + esc(GYM_PLAN_NAME) + ' · ' + GYM.length + ' exercises · ' + gymSetCount() + ' sets' + (ro ? ' · drag ≡ to reorder' : ' · click one to edit') + '</div>' +
+      '<div style="display:flex;gap:6px">' + (ro ? '' : '<button class="dk-btn" onclick="openGymAdd()">+ Add</button>') +
+      '<button class="dk-btn' + (ro ? ' pri' : '') + '" onclick="toggleGymReorder()">' + (ro ? 'Done' : 'Rearrange') + '</button></div></div>';
   var right = '<button class="dk-btn' + (dl ? ' on' : '') + '" onclick="toggleDeload()" title="Show weights at 70% for a deload week">Deload ' + (dl ? 'on' : 'off') + '</button>';
-  return dkCard('Gym', right, head + '<div class="dk-gym">' + rows + '</div>');
+  return dkCard('Gym', right, head + '<div class="dk-gym' + (ro ? ' reorder' : '') + '"><div class="glist">' + rows + '</div></div>');
 }
 
 /* ---------- Keyboard (desktop) ---------- */
