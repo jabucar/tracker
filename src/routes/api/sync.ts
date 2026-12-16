@@ -43,11 +43,30 @@ function extractNumber(val: unknown): number {
   return 0;
 }
 
+function networkId(ip: string): string {
+  if (!ip.includes(":") || /^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(ip)) return ip.replace(/^::ffff:/i, "");
+  const [head, tail = ""] = ip.split("::");
+  const h = head ? head.split(":") : [];
+  const tl = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...h, ...Array(8 - h.length - tl.length).fill("0"), ...tl] : h;
+  return full.slice(0, 4).map((x) => parseInt(x || "0", 16).toString(16)).join(":") + "::/64";
+}
+
 export const Route = createFileRoute("/api/sync")({
   server: {
     handlers: {
       // GET /api/sync?key=meals  → returns the stored JSON for that key
       GET: async ({ request }) => {
+        // GET /api/sync?key=whoami → { net } network id used by the app's passcode gate
+        // (IPv4: full address, IPv6: first 4 groups = /64, because devices rotate IPv6 suffixes)
+        if (new URL(request.url).searchParams.get("key") === "whoami") {
+          const fwd = request.headers.get("x-forwarded-for") || "";
+          const ip = (fwd.split(",")[0] || request.headers.get("x-real-ip") || "").trim();
+          return Response.json(
+            { net: ip ? networkId(ip) : null },
+            { headers: { "Cache-Control": "no-store" } },
+          );
+        }
         if (!GH_TOKEN) return Response.json({ error: "Not configured" }, { status: 500 });
         const url = new URL(request.url);
         const key = url.searchParams.get("key");
