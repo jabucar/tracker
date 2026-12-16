@@ -4,7 +4,7 @@
 // New versions: the page downloads the new files into this cache and reloads
 // (see checkForAppUpdates in js/main.js). Keep FILES in sync with APP_FILES there.
 var CACHE = 'tracker-shell';
-var FILES = ['/macros.html', '/css/app.css', '/js/core.js', '/js/sync.js', '/js/render.js', '/js/gym.js', '/js/sheets.js', '/js/calendar.js', '/js/auth.js', '/js/profile.js', '/js/main.js', '/favicon.png', '/apple-touch-icon.png'];
+var FILES = ['/macros.html', '/css/app.css', '/js/core.js', '/js/sync.js', '/js/render.js', '/js/gym.js', '/js/sheets.js', '/js/barcode.js', '/js/calendar.js', '/js/auth.js', '/js/profile.js', '/js/main.js', '/favicon.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
@@ -22,7 +22,8 @@ self.addEventListener('fetch', function (e) {
   var path = url.pathname;
   // The home screen app may start at "/" (which only redirects): open the app directly.
   if (path === '/' && req.mode === 'navigate') path = '/macros.html';
-  if (FILES.indexOf(path) < 0) return;
+  // /vendor/ (the barcode decoder) is cached the first time it is used, so it works offline.
+  if (FILES.indexOf(path) < 0 && path.indexOf('/vendor/') !== 0) return;
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(path).then(function (hit) {
       if (hit) return hit;

@@ -27,10 +27,10 @@ async function delEntry(date,i){var l=dayList(date).slice();l.splice(i,1);await 
 function openSheet(){S.sheet={mode:'quick'};drawSheet()}
 
 /** Closes the bottom sheet with a fade-out animation, then clears the modal DOM. */
-function closeSheet(){S.sheet=null;var o=document.querySelector('.ov');if(o){o.classList.add('out');setTimeout(function(){if(!S.sheet)$('modal').innerHTML=''},270)}}
+function closeSheet(){bcStop();S.sheet=null;var o=document.querySelector('.ov');if(o){o.classList.add('out');setTimeout(function(){if(!S.sheet)$('modal').innerHTML=''},270)}}
 
-/** Switches the sheet mode (quick / scan / meals / new) and redraws sheet content. */
-function setMode(m){S.sheet.mode=m;drawSheet();if(m==='scan'&&S.sample){var had=!!(S.lim&&S.lim.images);S.sample.limits().then(function(l){S.lim=l;if(!!(l&&l.images)!==had)redrawScan()}).catch(function(){})}}
+/** Switches the sheet mode (quick / scan / barcode / meals / new) and redraws sheet content. */
+function setMode(m){if(m!=='barcode')bcStop();S.sheet.mode=m;drawSheet();if(m==='scan'&&S.sample){var had=!!(S.lim&&S.lim.images);S.sample.limits().then(function(l){S.lim=l;if(!!(l&&l.images)!==had)redrawScan()}).catch(function(){})}}
 function qa(x){return esc(String(x)).replace(/"/g,'&quot;')}
 
 /** Builds the meal form HTML (name, calories, protein, carbs, fat inputs).
@@ -52,18 +52,21 @@ function formHtml(saveOnly){
 function drawSheet(){
   var m=S.sheet.mode,h='<div class="seg">'+
    '<button class="'+(m==='quick'?'on':'')+'" onclick="setMode(\'quick\')">Quick add</button>'+
-   '<button class="'+(m==='scan'?'on':'')+'" onclick="setMode(\'scan\')">Scan</button>'+
+   '<button class="'+(m==='scan'?'on':'')+'" onclick="setMode(\'scan\')">AI scan</button>'+
+   '<button class="'+(m==='barcode'?'on':'')+'" onclick="setMode(\'barcode\')">Barcode</button>'+
    '<button class="'+(m==='meals'||m==='new'?'on':'')+'" onclick="setMode(\'meals\')">My meals</button></div>';
   if(m==='quick')h+=formHtml(false);
   else if(m==='scan')h+=scanHtml();
+  else if(m==='barcode')h+=bcHtml();
   else if(m==='new')h+=formHtml(true)+'<button class="btn g2" onclick="setMode(\'meals\')">Back</button>';
   else{
     h+=S.meals.length?S.meals.map(function(e,i){return '<div class="item"><div class="t"><div>'+esc(e.n)+(e.id?syncMark('meal:'+e.id):'')+'</div><div>'+r(e.c)+' kcal · P '+e.p+' · C '+e.cb+' · F '+e.f+'</div></div><button class="add" onclick="useMeal('+i+')">Add</button><button class="x" onclick="delMeal('+i+')">✕</button></div>'}).join(''):'<div class="empty">No saved meals yet</div>';
     h+='<button class="btn" onclick="setMode(\'new\')">+ Create new meal</button>';
   }
   var o=document.querySelector('.ov'),sh=$('sh');
-  if(o&&!o.classList.contains('out')&&sh){sh.innerHTML=h;sh.classList.remove('fx');void sh.offsetWidth;return}
-  $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+h+'</div></div>';
+  if(o&&!o.classList.contains('out')&&sh){sh.innerHTML=h;sh.classList.remove('fx');void sh.offsetWidth}
+  else $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+h+'</div></div>';
+  if(m==='barcode')bcAfterDraw();
 }
 // BOTTOM SHEET — FORM HANDLING
 /** Reads values from the meal form inputs and returns a meal entry object.
@@ -94,11 +97,13 @@ async function delMeal(i){S.meals.splice(i,1);await save('meals',{list:S.meals})
 
 
 // AI MEAL SCANNER
-/** Builds the AI scanner bottom-sheet HTML. Allows taking/choosing a photo,
- * adding optional text, and sending to /api/scan for calorie/macro estimation.
+/** Builds the AI scanner bottom-sheet HTML. Take/choose a photo and/or describe the meal;
+ * /api/scan (mode "meal") answers with a list of foods and grams, with per-100 g
+ * nutrition from the app's food table (or the nutrition label). Each item's grams can be
+ * edited or the item removed, and the totals update as you type.
  *
  * The scan state lives in S.scan: { blob, url, txt, busy, res, err, ctl }.
- * Results can be added to today, saved as a meal, or edited manually.
+ * S.scan.res = { n, note, items: [{ name, grams, conf, src, match, per: {k,p,c,f} }] }
  */
 function scanHtml(){
   var c=S.scan,h='';
@@ -107,15 +112,16 @@ function scanHtml(){
     if(c.url)h+='<img class="pv" src="'+c.url+'">';
     h+='<button class="btn g2" style="margin-top:0" onclick="document.getElementById(\'sf\').click()">'+(c.url?'Change photo':'Take or choose a photo')+'</button><input type="file" id="sf" accept="image/*" hidden onchange="pickImg(this)">';
   }else h+='<div class="sub">Photos can\'t be sent from this view, but you can describe the meal in text below and I\'ll still calculate it.</div>';
-  h+='<label>Extra info (optional)</label><textarea id="st" rows="3" placeholder="e.g. 200 g cooked rice, fried in 1 tbsp oil" oninput="S.scan.txt=this.value">'+esc(c.txt)+'</textarea>';
+  h+='<label>Extra info (optional)</label><textarea id="st" rows="3" placeholder="e.g. 200 g cooked rice, chicken fried in 1 tbsp oil" oninput="S.scan.txt=this.value">'+esc(c.txt)+'</textarea>';
   if(c.busy)h+='<button class="btn" disabled style="opacity:.6">Analysing…</button><button class="btn g2" onclick="stopScan()">Stop</button>';
-  else h+='<button class="btn" onclick="runScan()">'+(c.res?'Calculate again':'Calculate')+'</button>';
+  else h+='<button class="btn" onclick="runScan()">'+(c.res?'Scan again':'Scan')+'</button>';
   if(c.err)h+='<div class="foot" style="color:#ff453a;font-size:14px">'+esc(c.err)+'</div>';
   if(c.res){
     var x=c.res;
     h+='<div class="rs fx"><label style="margin-top:0">Name</label><input type="text" id="rn" value="'+qa(x.n)+'">'+
-      '<div class="big" style="margin:14px 0 6px">'+r(x.c)+' <small>kcal</small></div>'+
-      '<div class="row"><span>Protein <b>'+x.p+'g</b></span><span>Carbs <b>'+x.cb+'g</b></span><span>Fat <b>'+x.f+'g</b></span></div>'+
+      '<label>Foods · edit grams if needed</label>'+
+      (x.items.length?x.items.map(scanItemHtml).join(''):'<div class="empty">No food found. Add more detail in the text box.</div>')+
+      '<div id="sct">'+scanTotHtml(scanTot())+'</div>'+
       (x.note?'<div class="foot" style="text-align:left;font-size:13px">'+esc(x.note)+'</div>':'')+
       '<button class="btn" onclick="useScan(0)">Add to today</button>'+
       '<button class="btn g2" onclick="useScan(1)">Save as meal &amp; add to today</button>'+
@@ -124,6 +130,27 @@ function scanHtml(){
   }
   return h;
 }
+var SCAN_SRC={db:'food table',label:'from label',usda:'USDA',ai:'AI estimate'};
+/** One editable row of the scan result. */
+function scanItemHtml(it,i){
+  var low=it.conf==='low'||it.src==='ai';
+  return '<div class="si"><div class="t"><div>'+esc(it.name)+'</div><div id="sik'+i+'">'+scanItemKcal(it)+'</div>'+
+    '<div class="src'+(low?' low':'')+'">'+esc(SCAN_SRC[it.src]||'')+(it.match&&it.match.toLowerCase()!==it.name.toLowerCase()?' · '+esc(it.match):'')+(it.conf==='low'?' · unsure':'')+'</div></div>'+
+    '<input type="number" inputmode="decimal" value="'+it.grams+'" oninput="scanGrams('+i+',this.value)"><span class="u">g</span>'+
+    '<button class="x" onclick="scanDel('+i+')">✕</button></div>';
+}
+function scanItemKcal(it){return r(it.per.k*it.grams/100)+' kcal · P '+Math.round(it.per.p*it.grams/10)/10+' · C '+Math.round(it.per.c*it.grams/10)/10+' · F '+Math.round(it.per.f*it.grams/10)/10}
+/** Sum of all items for their current grams. */
+function scanTot(){
+  var t={c:0,p:0,cb:0,f:0};
+  (S.scan.res?S.scan.res.items:[]).forEach(function(it){var k=it.grams/100;t.c+=it.per.k*k;t.p+=it.per.p*k;t.cb+=it.per.c*k;t.f+=it.per.f*k});
+  return {c:Math.round(t.c),p:Math.round(t.p*10)/10,cb:Math.round(t.cb*10)/10,f:Math.round(t.f*10)/10};
+}
+function scanTotHtml(t){return '<div class="big" style="margin:14px 0 6px">'+t.c+' <small>kcal</small></div><div class="row"><span>Protein <b>'+t.p+'g</b></span><span>Carbs <b>'+t.cb+'g</b></span><span>Fat <b>'+t.f+'g</b></span></div>'}
+/** Grams edited: update that row and the totals without redrawing (keeps the keyboard open). */
+function scanGrams(i,v){var it=S.scan.res&&S.scan.res.items[i];if(!it)return;it.grams=num(v);var e=$('sik'+i);if(e)e.innerHTML=scanItemKcal(it);var t=$('sct');if(t)t.innerHTML=scanTotHtml(scanTot())}
+function scanDel(i){var x=S.scan.res;if(!x)return;var n=$('rn');if(n)x.n=n.value;x.items.splice(i,1);redrawScan()}
+
 /** Redraws the scan sheet if the scan mode is currently active. */
 function redrawScan(){if(S.sheet&&S.sheet.mode==='scan')drawSheet()}
 
@@ -147,24 +174,19 @@ async function pickImg(inp){
 /** Aborts any in-progress scan request via the AbortController. */
 function stopScan(){if(S.scan.ctl)S.scan.ctl.abort()}
 
-/** Runs the AI scan: builds a prompt from the image and/or text, posts to /api/scan,
- * parses the JSON response, and stores the result in S.scan.res.
- * Handles errors (cancelled, permission denied, rate limited, image rejected, etc.)
- */
+/** Runs the AI scan (photo and/or text) and stores the food list in S.scan.res. */
 async function runScan(){
   var c=S.scan;
   if(!c.blob&&!c.txt.trim()){c.err='Add a photo or some text first.';redrawScan();return}
   c.busy=true;c.err='';c.res=null;c.ctl=new AbortController();redrawScan();
-  var q=(c.blob?'The attached image shows food, a meal, or a nutrition label. ':'No image was provided. ')+
-    (c.txt.trim()?'Extra info from the user (trust it over guesses): '+c.txt.trim()+'\n':'')+
-    'Estimate the TOTAL calories and macros for the whole portion described or shown. If a nutrition label is visible, use it. Reply with only JSON like {"name":"short meal name","kcal":650,"protein":40,"carbs":70,"fat":20,"note":"one short sentence on key assumptions"}. Numbers only, kcal and grams.';
-  var o={signal:c.ctl.signal,cache:false};if(c.blob)o.images=c.blob;
   try{
-    var d=await S.sample.json(q,o),x={n:String(d.name||'Scanned meal').slice(0,60),c:num(d.kcal),p:num(d.protein),cb:num(d.carbs),f:num(d.fat),note:d.note?String(d.note).slice(0,200):''};
-    if(!x.c&&!x.p&&!x.cb&&!x.f)c.err="Couldn't estimate that. Add more detail in the text box.";else c.res=x;
+    var d=await S.sample.meal(c.txt.trim(),c.blob,c.ctl.signal);
+    var items=(d.items||[]).map(function(it){var p=it.per||{};return {name:String(it.name||'Food').slice(0,50),grams:num(it.grams),conf:it.conf,src:it.src,match:it.match||'',per:{k:+p.k||0,p:+p.p||0,c:+p.c||0,f:+p.f||0}}}).filter(function(it){return it.grams>0});
+    if(!items.length)c.err=d.note||"Couldn't find any food. Add more detail in the text box.";
+    else c.res={n:String(d.name||'Scanned meal').slice(0,60),note:d.note?String(d.note).slice(0,200):'',items:items};
   }catch(e){
     var k=e&&e.code;
-    c.err=k==='cancelled'?'':k==='not_granted'?'Permission was declined, so scanning is off for this visit.':k==='rate_limited'?'Too many requests. Wait a moment and try again.':k==='image_rejected'||k==='images_unavailable'?"That image couldn't be used. Try another one.":'Something went wrong. Try again.';
+    c.err=k==='cancelled'?'':k==='not_granted'?'Permission was declined, so scanning is off for this visit.':k==='rate_limited'?(e.message&&e.message!=='x'?e.message:'Too many requests. Wait a moment and try again.'):k==='net'?'No connection. Try again when you\'re online.':k==='image_rejected'||k==='images_unavailable'?"That image couldn't be used. Try another one.":'Something went wrong. Try again.';
   }
   c.busy=false;c.ctl=null;redrawScan();
 }
@@ -175,7 +197,8 @@ function scanName(){var e=document.getElementById('rn');return (e&&e.value.trim(
  * @param {number} mode - 0=add to today, 1=save meal + add to today, 2=save meal only
  */
 async function useScan(mode){
-  var x=S.scan.res;if(!x)return;var n=scanName(),e={id:uid(),n:n,c:x.c,p:x.p,cb:x.cb,f:x.f};
+  var x=S.scan.res;if(!x)return;var t=scanTot();if(!t.c&&!t.p&&!t.cb&&!t.f)return;
+  var e={id:uid(),n:scanName(),c:t.c,p:t.p,cb:t.cb,f:t.f};
   if(mode>=1){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
   if(mode<=1){var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();resetScan();render()}
   else{resetScan();setMode('meals')}
@@ -183,8 +206,8 @@ async function useScan(mode){
 /** Clears the scan state (revokes object URL, resets all scan fields). */
 function resetScan(){var c=S.scan;if(c.url)URL.revokeObjectURL(c.url);S.scan={blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null}}
 
-/** Switches from scan results back to the quick-add form, pre-filling values from the scan result. */
-function editScan(){var x=S.scan.res;if(!x)return;S.pre={n:scanName(),c:x.c,p:x.p,cb:x.cb,f:x.f};setMode('quick')}
+/** Switches from scan results back to the quick-add form, pre-filling the totals. */
+function editScan(){var x=S.scan.res;if(!x)return;var t=scanTot();S.pre={n:scanName(),c:t.c,p:t.p,cb:t.cb,f:t.f};setMode('quick')}
 
 // GOALS EDITOR
 /** Opens the bottom sheet for editing daily calorie/macro goals. */

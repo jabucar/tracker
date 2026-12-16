@@ -16,6 +16,18 @@ var AISample={
     if(res.status===401)authExpired();
     if(!res.ok){var er2=new Error(d.error||'x');er2.code=res.status===429?'rate_limited':'err';throw er2}
     return d;
+  },
+  /** Meal scan: POST /api/scan {mode:'meal'}; the server answers with foods + grams
+   * and computes nutrition from its food table (see src/routes/api/scan.ts). */
+  meal:async function(text,blob,signal){
+    var body={mode:'meal',text:text||''};if(blob)body.image=await blobToData(blob);
+    var res;
+    try{res=await fetch('/api/scan',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body),signal:signal})}
+    catch(e){var er=new Error('x');er.code=e&&e.name==='AbortError'?'cancelled':'net';throw er}
+    var d=await res.json().catch(function(){return {}});
+    if(res.status===401)authExpired();
+    if(!res.ok){var er2=new Error(d.error||'x');er2.code=res.status===429?'rate_limited':'err';throw er2}
+    return d;
   }
 };
 // PASSCODE GATE
