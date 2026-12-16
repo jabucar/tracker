@@ -891,3 +891,86 @@ input:focus, textarea:focus {
 .sync-ind.sm-wait { color: #ff9f0a; background: rgba(255, 159, 10, .14); }
 .stp { position: relative; }
 .stp > .sm { position: absolute; right: 100%; top: 50%; margin: -7px 2px 0 0 !important; }
+
+/* Barcode scanner (js/barcode.js) */
+.cam {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 4 / 3;
+}
+.cam video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cam .aim {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 25%;
+  bottom: 25%;
+  border: 2px solid var(--acc);
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.chips button {
+  border: 0;
+  border-radius: 999px;
+  background: #2c2c2e;
+  color: #fff;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* AI scan result rows (js/sheets.js) */
+.si {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+.si .t {
+  flex: 1;
+  min-width: 0;
+}
+.si .t div:first-child {
+  font-weight: 600;
+  font-size: 15px;
+}
+.si .t div + div {
+  font-size: 12px;
+  color: var(--mut);
+  margin-top: 2px;
+}
+.si .t .src {
+  font-size: 11px;
+}
+.si .t .src.low {
+  color: #ff9f0a;
+}
+.si input {
+  width: 76px;
+  flex: none;
+  padding: 9px 10px;
+  border-radius: 10px;
+  text-align: right;
+}
+.si .u {
+  color: var(--mut);
+  font-size: 13px;
+  margin-left: -4px;
+}
+.si .x {
+  flex: none;
+}

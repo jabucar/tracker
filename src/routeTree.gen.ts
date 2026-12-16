@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiFoodRouteImport } from './routes/api/food'
 import { Route as ApiScanRouteImport } from './routes/api/scan'
 import { Route as ApiSyncRouteImport } from './routes/api/sync'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFoodRoute = ApiFoodRouteImport.update({
+  id: '/api/food',
+  path: '/api/food',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiScanRoute = ApiScanRouteImport.update({
@@ -31,30 +37,34 @@ const ApiSyncRoute = ApiSyncRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/food': typeof ApiFoodRoute
   '/api/scan': typeof ApiScanRoute
   '/api/sync': typeof ApiSyncRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/food': typeof ApiFoodRoute
   '/api/scan': typeof ApiScanRoute
   '/api/sync': typeof ApiSyncRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/food': typeof ApiFoodRoute
   '/api/scan': typeof ApiScanRoute
   '/api/sync': typeof ApiSyncRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/scan' | '/api/sync'
+  fullPaths: '/' | '/api/food' | '/api/scan' | '/api/sync'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/scan' | '/api/sync'
-  id: '__root__' | '/' | '/api/scan' | '/api/sync'
+  to: '/' | '/api/food' | '/api/scan' | '/api/sync'
+  id: '__root__' | '/' | '/api/food' | '/api/scan' | '/api/sync'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiFoodRoute: typeof ApiFoodRoute
   ApiScanRoute: typeof ApiScanRoute
   ApiSyncRoute: typeof ApiSyncRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/food': {
+      id: '/api/food'
+      path: '/api/food'
+      fullPath: '/api/food'
+      preLoaderRoute: typeof ApiFoodRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/scan': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiFoodRoute: ApiFoodRoute,
   ApiScanRoute: ApiScanRoute,
   ApiSyncRoute: ApiSyncRoute,
 }

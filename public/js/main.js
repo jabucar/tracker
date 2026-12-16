@@ -53,7 +53,7 @@ document.addEventListener('visibilitychange',function(){
  * When it changes, the new files are downloaded into the cache first and the page
  * reloads only once they are all in, so a bad connection can't leave a broken mix.
  * ------------------------------------------------------------------------- */
-var APP_FILES = ['/macros.html','/css/app.css','/js/core.js','/js/sync.js','/js/render.js','/js/gym.js','/js/sheets.js','/js/calendar.js','/js/auth.js','/js/profile.js','/js/main.js','/favicon.png','/apple-touch-icon.png'];
+var APP_FILES = ['/macros.html','/css/app.css','/js/core.js','/js/sync.js','/js/render.js','/js/gym.js','/js/sheets.js','/js/barcode.js','/js/calendar.js','/js/auth.js','/js/profile.js','/js/main.js','/favicon.png','/apple-touch-icon.png'];
 var APP_CACHE = 'tracker-shell';
 var updating = false;
 
