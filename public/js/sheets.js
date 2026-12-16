@@ -1,0 +1,210 @@
+// TAB NAVIGATION
+/** Syncs the tab bar UI (active state + pill position) to match S.tab. */
+function syncTabs(){$('tb-today').className=S.tab==='today'?'on':'';$('tb-cal').className=S.tab==='cal'?'on':'';$('tb-gym').className=S.tab==='gym'?'on':'';$('pill').style.transform=S.tab==='today'?'none':S.tab==='cal'?'translateX(112px)':'translateX(224px)'}
+
+/** Switches the active tab. Loads the calendar month if switching to Calendar.
+ * Triggers a re-render with a cross-fade animation on the app container.
+ *
+ * @param {string} t - Tab identifier: 'today', 'cal', or 'gym'
+ */
+async function setTab(t){if(t===S.tab)return;S.tab=t;syncTabs();if(t==='cal'){S.view=today();S.cal=today().slice(0,7);await loadMonth(S.cal)}render();var a=$('app');a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade')}
+
+/** Navigates the calendar month by an offset (+1 or -1), loads that month's data,
+ * and re-renders.
+ *
+ * @param {number} n - Month offset (-1 previous, +1 next)
+ */
+async function moveMonth(n){var y=+S.cal.slice(0,4),m=+S.cal.slice(5,7)-1+n;var d=new Date(y,m,1);S.cal=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);await loadMonth(S.cal);render()}
+
+/** Selects a specific date to view. Sets S.view and re-renders. */
+function pickDay(d){S.view=d;render()}
+
+/** Deletes a meal entry at index i for a given date, then re-renders. */
+async function delEntry(date,i){var l=dayList(date).slice();l.splice(i,1);await setDay(date,l);render()}
+
+// BOTTOM SHEET — MEAL ENTRY
+/** Opens the "Add meal" bottom sheet in quick-add mode. */
+function openSheet(){S.sheet={mode:'quick'};drawSheet()}
+
+/** Closes the bottom sheet with a fade-out animation, then clears the modal DOM. */
+function closeSheet(){S.sheet=null;var o=document.querySelector('.ov');if(o){o.classList.add('out');setTimeout(function(){if(!S.sheet)$('modal').innerHTML=''},270)}}
+
+/** Switches the sheet mode (quick / scan / meals / new) and redraws sheet content. */
+function setMode(m){S.sheet.mode=m;drawSheet();if(m==='scan'&&S.sample){var had=!!(S.lim&&S.lim.images);S.sample.limits().then(function(l){S.lim=l;if(!!(l&&l.images)!==had)redrawScan()}).catch(function(){})}}
+function qa(x){return esc(String(x)).replace(/"/g,'&quot;')}
+
+/** Builds the meal form HTML (name, calories, protein, carbs, fat inputs).
+ * @param {boolean} saveOnly - if true, only saves to "My meals" without adding to today
+ */
+function formHtml(saveOnly){
+  var v=S.pre||{n:'',c:'',p:'',cb:'',f:''};S.pre=null;
+  return '<label>Name</label><input type="text" id="fn" placeholder="e.g. Chicken and rice" autocomplete="off" value="'+qa(v.n)+'">'+
+  '<label>Calories (kcal)</label><input type="number" inputmode="decimal" id="fc" value="'+v.c+'">'+
+  '<div class="g"><div><label>Protein (g)</label><input type="number" inputmode="decimal" id="fp" value="'+v.p+'"></div><div><label>Carbs (g)</label><input type="number" inputmode="decimal" id="fb" value="'+v.cb+'"></div></div>'+
+  '<label>Fat (g)</label><input type="number" inputmode="decimal" id="ff" value="'+v.f+'">'+
+  (saveOnly?'':'<label class="chk"><input type="checkbox" id="fs"> Also save as a meal for later</label>')+
+  '<button class="btn" onclick="submitForm('+(saveOnly?'true':'false')+')">'+(saveOnly?'Save meal':'Add to today')+'</button>';
+}
+// BOTTOM SHEET — RENDERING
+/** Redraws the bottom sheet content based on the current sheet mode.
+ * Handles dynamic re-render when the sheet is already open (avoids remounting).
+ */
+function drawSheet(){
+  var m=S.sheet.mode,h='<div class="seg">'+
+   '<button class="'+(m==='quick'?'on':'')+'" onclick="setMode(\'quick\')">Quick add</button>'+
+   '<button class="'+(m==='scan'?'on':'')+'" onclick="setMode(\'scan\')">Scan</button>'+
+   '<button class="'+(m==='meals'||m==='new'?'on':'')+'" onclick="setMode(\'meals\')">My meals</button></div>';
+  if(m==='quick')h+=formHtml(false);
+  else if(m==='scan')h+=scanHtml();
+  else if(m==='new')h+=formHtml(true)+'<button class="btn g2" onclick="setMode(\'meals\')">Back</button>';
+  else{
+    h+=S.meals.length?S.meals.map(function(e,i){return '<div class="item"><div class="t"><div>'+esc(e.n)+(e.id?syncMark('meal:'+e.id):'')+'</div><div>'+r(e.c)+' kcal · P '+e.p+' · C '+e.cb+' · F '+e.f+'</div></div><button class="add" onclick="useMeal('+i+')">Add</button><button class="x" onclick="delMeal('+i+')">✕</button></div>'}).join(''):'<div class="empty">No saved meals yet</div>';
+    h+='<button class="btn" onclick="setMode(\'new\')">+ Create new meal</button>';
+  }
+  var o=document.querySelector('.ov'),sh=$('sh');
+  if(o&&!o.classList.contains('out')&&sh){sh.innerHTML=h;sh.classList.remove('fx');void sh.offsetWidth;return}
+  $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+h+'</div></div>';
+}
+// BOTTOM SHEET — FORM HANDLING
+/** Reads values from the meal form inputs and returns a meal entry object.
+ * Returns null if no valid data (focuses the calories input).
+ */
+function readForm(){
+  var n=$('fn').value.trim(),c=num($('fc').value),p=num($('fp').value),b=num($('fb').value),f=num($('ff').value);
+  if(!n)n='Quick add';
+  if(!c&&!p&&!b&&!f){$('fc').focus();return null}
+  return {id:uid(),n:n,c:c,p:p,cb:b,f:f};
+}
+/** Submits the meal form: optionally saves to "My meals", optionally adds to today's log,
+ * then closes the sheet and re-renders.
+ *
+ * @param {boolean} saveOnly - if true, only save as a saved meal; if false, add to today
+ */
+async function submitForm(saveOnly){
+  var e=readForm();if(!e)return;
+  if(saveOnly||($('fs')&&$('fs').checked)){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
+  if(saveOnly){setMode('meals');return}
+  var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();render();
+}
+/** Adds a saved meal (by index) to today's log, then closes the sheet and re-renders. */
+async function useMeal(i){var e=Object.assign({},S.meals[i],{id:uid()}),d=today();await setDay(d,dayList(d).concat([e]),'e:'+e.id);closeSheet();render()}
+
+/** Deletes a saved meal from "My meals", saves, and redraws the sheet. */
+async function delMeal(i){S.meals.splice(i,1);await save('meals',{list:S.meals});drawSheet()}
+
+
+// AI MEAL SCANNER
+/** Builds the AI scanner bottom-sheet HTML. Allows taking/choosing a photo,
+ * adding optional text, and sending to /api/scan for calorie/macro estimation.
+ *
+ * The scan state lives in S.scan: { blob, url, txt, busy, res, err, ctl }.
+ * Results can be added to today, saved as a meal, or edited manually.
+ */
+function scanHtml(){
+  var c=S.scan,h='';
+  if(!S.sample)return '<div class="empty">Scanning isn\'t available in this view.</div>';
+  if(S.lim&&S.lim.images){
+    if(c.url)h+='<img class="pv" src="'+c.url+'">';
+    h+='<button class="btn g2" style="margin-top:0" onclick="document.getElementById(\'sf\').click()">'+(c.url?'Change photo':'Take or choose a photo')+'</button><input type="file" id="sf" accept="image/*" hidden onchange="pickImg(this)">';
+  }else h+='<div class="sub">Photos can\'t be sent from this view, but you can describe the meal in text below and I\'ll still calculate it.</div>';
+  h+='<label>Extra info (optional)</label><textarea id="st" rows="3" placeholder="e.g. 200 g cooked rice, fried in 1 tbsp oil" oninput="S.scan.txt=this.value">'+esc(c.txt)+'</textarea>';
+  if(c.busy)h+='<button class="btn" disabled style="opacity:.6">Analysing…</button><button class="btn g2" onclick="stopScan()">Stop</button>';
+  else h+='<button class="btn" onclick="runScan()">'+(c.res?'Calculate again':'Calculate')+'</button>';
+  if(c.err)h+='<div class="foot" style="color:#ff453a;font-size:14px">'+esc(c.err)+'</div>';
+  if(c.res){
+    var x=c.res;
+    h+='<div class="rs fx"><label style="margin-top:0">Name</label><input type="text" id="rn" value="'+qa(x.n)+'">'+
+      '<div class="big" style="margin:14px 0 6px">'+r(x.c)+' <small>kcal</small></div>'+
+      '<div class="row"><span>Protein <b>'+x.p+'g</b></span><span>Carbs <b>'+x.cb+'g</b></span><span>Fat <b>'+x.f+'g</b></span></div>'+
+      (x.note?'<div class="foot" style="text-align:left;font-size:13px">'+esc(x.note)+'</div>':'')+
+      '<button class="btn" onclick="useScan(0)">Add to today</button>'+
+      '<button class="btn g2" onclick="useScan(1)">Save as meal &amp; add to today</button>'+
+      '<button class="btn g2" onclick="useScan(2)">Save as meal only</button>'+
+      '<button class="btn g2" onclick="editScan()">Edit values</button></div>';
+  }
+  return h;
+}
+/** Redraws the scan sheet if the scan mode is currently active. */
+function redrawScan(){if(S.sheet&&S.sheet.mode==='scan')drawSheet()}
+
+/** Resizes an image file to a max dimension of 1280px (canvas JPEG at 0.85 quality)
+ * to keep uploads small for the AI scan endpoint.
+ */
+function shrink(file){return new Promise(function(ok,no){
+  var u=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){var m=1280,k=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(function(b){b?ok(b):no()},'image/jpeg',.85)};
+  im.onerror=function(){URL.revokeObjectURL(u);no()};im.src=u;
+})}
+/** Handles image file selection: shrinks it, stores as blob + object URL in S.scan,
+ * and redraws the scan sheet.
+ */
+async function pickImg(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;var c=S.scan;
+  try{var b=await shrink(f);if(c.url)URL.revokeObjectURL(c.url);c.blob=b;c.url=URL.createObjectURL(b);c.res=null;c.err=''}
+  catch(e){c.err="Couldn't read that image. Try another one."}
+  redrawScan();
+}
+/** Aborts any in-progress scan request via the AbortController. */
+function stopScan(){if(S.scan.ctl)S.scan.ctl.abort()}
+
+/** Runs the AI scan: builds a prompt from the image and/or text, posts to /api/scan,
+ * parses the JSON response, and stores the result in S.scan.res.
+ * Handles errors (cancelled, permission denied, rate limited, image rejected, etc.)
+ */
+async function runScan(){
+  var c=S.scan;
+  if(!c.blob&&!c.txt.trim()){c.err='Add a photo or some text first.';redrawScan();return}
+  c.busy=true;c.err='';c.res=null;c.ctl=new AbortController();redrawScan();
+  var q=(c.blob?'The attached image shows food, a meal, or a nutrition label. ':'No image was provided. ')+
+    (c.txt.trim()?'Extra info from the user (trust it over guesses): '+c.txt.trim()+'\n':'')+
+    'Estimate the TOTAL calories and macros for the whole portion described or shown. If a nutrition label is visible, use it. Reply with only JSON like {"name":"short meal name","kcal":650,"protein":40,"carbs":70,"fat":20,"note":"one short sentence on key assumptions"}. Numbers only, kcal and grams.';
+  var o={signal:c.ctl.signal,cache:false};if(c.blob)o.images=c.blob;
+  try{
+    var d=await S.sample.json(q,o),x={n:String(d.name||'Scanned meal').slice(0,60),c:num(d.kcal),p:num(d.protein),cb:num(d.carbs),f:num(d.fat),note:d.note?String(d.note).slice(0,200):''};
+    if(!x.c&&!x.p&&!x.cb&&!x.f)c.err="Couldn't estimate that. Add more detail in the text box.";else c.res=x;
+  }catch(e){
+    var k=e&&e.code;
+    c.err=k==='cancelled'?'':k==='not_granted'?'Permission was declined, so scanning is off for this visit.':k==='rate_limited'?'Too many requests. Wait a moment and try again.':k==='image_rejected'||k==='images_unavailable'?"That image couldn't be used. Try another one.":'Something went wrong. Try again.';
+  }
+  c.busy=false;c.ctl=null;redrawScan();
+}
+/** Returns the scan meal name from the name input field, falling back to the result name. */
+function scanName(){var e=document.getElementById('rn');return (e&&e.value.trim())||S.scan.res.n}
+
+/** Applies a scan result: optionally saves as a meal, optionally adds to today's log.
+ * @param {number} mode - 0=add to today, 1=save meal + add to today, 2=save meal only
+ */
+async function useScan(mode){
+  var x=S.scan.res;if(!x)return;var n=scanName(),e={id:uid(),n:n,c:x.c,p:x.p,cb:x.cb,f:x.f};
+  if(mode>=1){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
+  if(mode<=1){var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();resetScan();render()}
+  else{resetScan();setMode('meals')}
+}
+/** Clears the scan state (revokes object URL, resets all scan fields). */
+function resetScan(){var c=S.scan;if(c.url)URL.revokeObjectURL(c.url);S.scan={blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null}}
+
+/** Switches from scan results back to the quick-add form, pre-filling values from the scan result. */
+function editScan(){var x=S.scan.res;if(!x)return;S.pre={n:scanName(),c:x.c,p:x.p,cb:x.cb,f:x.f};setMode('quick')}
+
+// GOALS EDITOR
+/** Opens the bottom sheet for editing daily calorie/macro goals. */
+function openGoals(){
+  var g=S.goals;
+  $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+
+    '<div class="seg" style="margin-bottom:20px"><span style="flex:1;text-align:center;font-weight:700;font-size:16px">Edit Daily Goals</span></div>'+
+    '<label>Calories (kcal)</label><input type="number" inputmode="decimal" id="gc" value="'+g.c+'">'+
+    '<div class="g"><div><label>Protein (g)</label><input type="number" inputmode="decimal" id="gp" value="'+g.p+'"></div>'+
+    '<div><label>Carbs (g)</label><input type="number" inputmode="decimal" id="gcb" value="'+g.cb+'"></div></div>'+
+    '<label>Fat (g)</label><input type="number" inputmode="decimal" id="gf" value="'+g.f+'">'+
+    '<button class="btn" onclick="saveGoals()">Save Goals</button>'+
+    '<button class="btn g2" style="margin-top:8px" onclick="closeSheet()">Cancel</button>'+
+  '</div></div>';
+  S.sheet={mode:'goals'};
+}
+/** Saves edited daily goals to state and storage, then closes the sheet and re-renders. */
+async function saveGoals(){
+  var c=num($('gc').value)||S.goals.c,p=num($('gp').value)||S.goals.p,cb=num($('gcb').value)||S.goals.cb,f=num($('gf').value)||S.goals.f;
+  S.goals={c:c,p:p,cb:cb,f:f};
+  await save('goals',S.goals,'goals');
+  closeSheet();render();
+}

@@ -6,7 +6,7 @@
 // HMAC of the passcode, so changing APP_PASSCODE signs every device out.
 //
 // Env vars:
-//   APP_PASSCODE  the 4-digit passcode (falls back to the old one so nothing breaks
+//   APP_PASSCODE  the passcode, 4–8 digits (falls back to the old one so nothing breaks
 //                 before it is set, but the old one is public in git history)
 //   AUTH_SECRET   optional signing key; falls back to GH_SYNC_TOKEN
 
@@ -14,6 +14,11 @@ const FALLBACK_PASSCODE = "1875";
 
 function passcode(): string {
   return (process.env["APP_PASSCODE"] || FALLBACK_PASSCODE).trim();
+}
+
+/** Number of digits, so the app knows when the code is complete (4–8 digits are supported). */
+export function passcodeLength(): number {
+  return passcode().length;
 }
 
 function secret(): string {
