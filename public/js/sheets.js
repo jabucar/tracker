@@ -22,6 +22,38 @@ function pickDay(d){S.view=d;render()}
 /** Deletes a meal entry at index i for a given date, then re-renders. */
 async function delEntry(date,i){var l=dayList(date).slice();l.splice(i,1);await setDay(date,l);render()}
 
+// EDIT A LOGGED MEAL (v1.41, phone + desktop)
+/** Opens a sheet to change a logged entry: meal, name, calories, macros (and fibre on desktop). */
+function openEditEntry(date,i){
+  var e=dayList(date)[i];if(!e)return;
+  S.sheet={mode:'edit',cat:mealCat(e,i),date:date,i:i,id:e.id||null};
+  var fi=isDesk()?'<label>Fibre (g) <span style="color:var(--mut);font-weight:500">optional</span></label><input type="number" inputmode="decimal" id="efi" value="'+(e.fi!=null?e.fi:'')+'">':'';
+  $('modal').innerHTML='<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">'+
+    '<div class="seg" style="margin-bottom:16px"><span style="flex:1;text-align:center;font-weight:700;font-size:16px">Edit meal'+(date===today()?'':' · '+fmtDate(date))+'</span></div>'+
+    catPickHtml()+
+    '<label>Name</label><input type="text" id="en" autocomplete="off" maxlength="60" value="'+qa(e.n)+'">'+
+    '<label>Calories (kcal)</label><input type="number" inputmode="decimal" id="ec" value="'+(e.c||'')+'">'+
+    '<div class="g"><div><label>Protein (g)</label><input type="number" inputmode="decimal" id="ep" value="'+(e.p||'')+'"></div><div><label>Carbs (g)</label><input type="number" inputmode="decimal" id="eb" value="'+(e.cb||'')+'"></div></div>'+
+    '<label>Fat (g)</label><input type="number" inputmode="decimal" id="ef" value="'+(e.f||'')+'">'+fi+
+    '<div id="eerr" class="burn-err"></div>'+
+    '<button class="btn" onclick="saveEditEntry()">Save changes</button>'+
+    '<div class="g ed-row"><button class="btn g2" onclick="closeSheet()">Cancel</button><button class="btn g2 del" onclick="delEditEntry()">Delete</button></div>'+
+  '</div></div>';
+}
+/** Index of the entry being edited (by id, so a sync in the meantime can't point it at another meal). */
+function editIdx(){var s=S.sheet,l=dayList(s.date);if(s.id){for(var j=0;j<l.length;j++)if(l[j].id===s.id)return j;return -1}return s.i<l.length?s.i:-1}
+async function saveEditEntry(){
+  var s=S.sheet;if(!s||s.mode!=='edit')return;
+  var j=editIdx();if(j<0){$('eerr').textContent='This meal was changed somewhere else. Close and try again.';return}
+  var c=num($('ec').value),p=num($('ep').value),b=num($('eb').value),f=num($('ef').value);
+  if(!c&&!p&&!b&&!f){$('eerr').textContent='Enter calories or at least one macro.';$('ec').focus();return}
+  var l=dayList(s.date).slice(),e=Object.assign({},l[j],{n:$('en').value.trim()||'Quick add',c:c,p:p,cb:b,f:f,m:s.cat});
+  if(!e.id)e.id=uid();
+  if($('efi')){var fv=num($('efi').value);if(fv)e.fi=fv;else delete e.fi}
+  l[j]=e;await setDay(s.date,l,'e:'+e.id);closeSheet();render();
+}
+async function delEditEntry(){var s=S.sheet;if(!s||s.mode!=='edit')return;var j=editIdx();closeSheet();if(j>=0)await delEntry(s.date,j)}
+
 // BOTTOM SHEET — MEAL ENTRY
 /** Opens the "Add meal" bottom sheet in quick-add mode. */
 function openSheet(cat){S.sheet={mode:'quick',cat:/^[blds]$/.test(cat)?cat:guessCat()};drawSheet()}

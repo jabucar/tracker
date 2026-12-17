@@ -10,8 +10,10 @@
  *   "good day": it gets a gold dot on the calendars and the week strip, and
  *   good days in a row make the good-day streak.
  *
+ *   Water tracker (desktop since v1.35, phone Today + Calendar day since v1.41).
+ *
  * DESKTOP ONLY (for testing on a bigger screen first)
- *   Water tracker, fibre, plate builder (protein / carbs / veg / fat per meal)
+ *   Fibre, plate builder (protein / carbs / veg / fat per meal)
  *   with hand-portion quick add, the guide's quick meals in My meals, a
  *   hidden-calorie hint in the add sheet, calm messages after an over-goal day,
  *   meal prep + shopping list, waist + progress photos, tip of the day.
@@ -149,6 +151,20 @@ function deskWater(d){
     '<div class="wt-btns"><button class="dk-btn" onclick="waterAdd(\'' + dq + '\',-250)" title="Remove a glass">−</button><button class="dk-btn" onclick="waterAdd(\'' + dq + '\',250)">+ Glass <small>250 ml</small></button><button class="dk-btn" onclick="waterAdd(\'' + dq + '\',500)">+ Bottle <small>500 ml</small></button></div></div>' +
     '<div class="wt-bar"><i style="width:' + pc + '%"></i></div><div class="wt-cups">' + cups + '</div>' +
     '<div class="dk-foot">About 1 L per 25–30 kg of body weight, so ' + lo + '–' + hi + ' L for you. Drink more on training days and when it\'s hot.</div>');
+}
+
+/** Phone water card (v1.41): same data as the desktop card, with big thumb-sized buttons. */
+function waterHtml(d){
+  if (d > today()) return '';
+  var w = waterMl(d), t = waterTarget(), dq = qa(d), pc = Math.min(100, w / t * 100), cups = '', left = Math.max(0, t - w);
+  for (var i = 0; i < Math.ceil(t / 250); i++) cups += '<i class="' + (w >= (i + 1) * 250 ? 'on' : w > i * 250 ? 'half' : '') + '"></i>';
+  return '<div class="sec"><span>Water' + syncMark('wat') + '</span><span class="sec-r">goal ' + (t / 1000).toFixed(1) + ' L</span></div>' +
+    '<div class="card wt-card' + (w >= t ? ' done' : '') + '"><div class="wt-top"><div class="wt-big">' + (w / 1000).toFixed(2).replace(/0$/, '') + '<small> L</small></div>' +
+    '<div class="wt-left">' + (w >= t ? 'Goal reached' : (left >= 1000 ? (left / 1000).toFixed(1) + ' L' : left + ' ml') + ' to go') + '</div></div>' +
+    '<div class="wt-bar"><i style="width:' + pc + '%"></i></div><div class="wt-cups">' + cups + '</div>' +
+    '<div class="wt-pbtns"><button class="wt-pb min" onclick="waterAdd(\'' + dq + '\',-250)" aria-label="Remove a glass"' + (w ? '' : ' disabled') + '>−</button>' +
+    '<button class="wt-pb" onclick="waterAdd(\'' + dq + '\',250)">+ Glass<small>250 ml</small></button>' +
+    '<button class="wt-pb" onclick="waterAdd(\'' + dq + '\',500)">+ Bottle<small>500 ml</small></button></div></div>';
 }
 
 /* ---------- Plate + fibre card ---------- */
