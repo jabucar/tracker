@@ -498,9 +498,11 @@ function gymDragEnd() {
 function gymTime(t) { return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ }); }
 /** Logged workouts this week (Mon–Sun). */
 function gymWeekCount() { var mon = getWeekMonday(today()), n = 0; for (var i = 0; i < 7; i++) if (S.gymLog && S.gymLog[pfAddDays(mon, i)]) n++; return n; }
+/** All workouts ever logged (v1.37: shown on the Gym tab instead of this week's count). */
+function gymTotalCount() { return Object.keys(S.gymLog || {}).filter(function (d) { return S.gymLog[d]; }).length; }
 /** The log card: says if today is a workout or rest day and holds the Log button. */
 function gymLogHtml() {
-  var td = today(), sched = isScheduledWorkout(td), lg = S.gymLog && S.gymLog[td], wk = gymWeekCount();
+  var td = today(), sched = isScheduledWorkout(td), lg = S.gymLog && S.gymLog[td], wk = gymTotalCount();
   var day = '<div class="glog-day' + (sched ? ' on' : '') + '"><b>' + (sched ? 'Workout day' : 'Rest day') + '</b><span>' +
     (lg ? 'Logged at ' + gymTime(lg.t) + ' · ~' + getGymBurnForDate(td) + ' kcal added to Burned' :
       sched ? 'Log it when you\'re done (~' + gymEstimateKcal() + ' kcal)' : 'Next workout tomorrow. Went anyway? You can still log it.') + '</span></div>';
@@ -508,7 +510,7 @@ function gymLogHtml() {
     '<div class="glog-done"><span class="glog-ck">' + GLOG_CHECK + '</span>Workout logged' + syncMark('gymlog') + '</div><button class="glog-undo" onclick="gymUnlog()">Undo</button>' :
     '<button class="glog-btn' + (sched ? '' : ' rest') + '" onclick="gymLogToday(this)"><span class="glog-fill"></span><span class="glog-lbl">' + GLOG_ICON + 'Log workout</span></button>';
   return '<div class="glog' + (lg ? ' is-done' : '') + '">' + day + btn +
-    '<div class="glog-wk">' + wk + ' workout' + (wk === 1 ? '' : 's') + ' logged this week</div></div>';
+    '<div class="glog-wk">' + wk + ' workout' + (wk === 1 ? '' : 's') + ' logged in total</div></div>';
 }
 var GLOG_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>';
 var GLOG_CHECK = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';

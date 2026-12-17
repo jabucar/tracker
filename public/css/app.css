@@ -1565,3 +1565,31 @@ input:focus, textarea:focus { border-color: var(--blue); }
 .desk .meal img { height: 110px; }
 .desk .meal-add { min-height: 176px; }
 .desk .meal-add.wide { min-height: 150px; }
+
+/* ---------- v1.37 fixes ---------- */
+/* Calendar: columns may shrink below the day number's own width, so the month
+   always fits the card (it overflowed on iPhone with larger text). */
+.cal { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal button { min-width: 0; width: 100%; padding: 0; font-size: 15px; }
+.cal button.gl { outline: 0; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--gl); }
+.cal button.gl.td { box-shadow: inset 0 0 0 2px var(--blue), 0 0 0 2px var(--card), 0 0 0 4px var(--gl); }
+/* Week strip: every bar keeps the same size and shape. Today, workout and good day
+   are rings and a dot drawn around it, not outlines that change its box. */
+.wk-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.wk-d { min-width: 0; }
+.wk-b { flex: none; width: 30px; max-width: 100%; height: 56px; border-radius: 9px; outline: 0 !important; }
+.wk-d.td .wk-b { box-shadow: inset 0 0 0 2px var(--blue); }
+.wk-d.gl .wk-b { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--gl); }
+.wk-d.gl.td .wk-b { box-shadow: inset 0 0 0 2px var(--blue), 0 0 0 2px var(--card), 0 0 0 4px var(--gl); }
+/* A good day adds the class "gd" to the day button, which also matched the Good day
+   card's padding and squeezed the bar. Day buttons never take that padding. */
+.wk-d.gd, .cal button.gd { padding: 0; box-shadow: none; }
+.cal button.gd.gl { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--gl); }
+.cal button.gd.gl.td { box-shadow: inset 0 0 0 2px var(--blue), 0 0 0 2px var(--card), 0 0 0 4px var(--gl); }
+.cal button.gd.td:not(.gl) { box-shadow: inset 0 0 0 2px var(--blue); }
+/* Small phones: the dock fits in 320px. */
+@media (max-width: 380px) {
+  .dock { gap: 8px; padding: 0 10px; }
+  .tabs button, .pill { width: 78px; }
+  .fab { width: 56px; height: 56px; }
+}

@@ -401,7 +401,7 @@ function deskGym(){
   });
   var head = '<div class="dk-mini" style="margin:0 0 10px">' +
     '<div><div class="dk-k">Today</div><b style="color:' + (sched ? 'var(--acc)' : 'var(--mut)') + '">' + (sched ? 'Workout' : 'Rest') + '</b></div>' +
-    '<div><div class="dk-k">This week</div><b style="color:var(--gl)">' + gymWeekCount() + ' logged</b></div>' +
+    '<div><div class="dk-k">Total</div><b style="color:var(--gl)">' + gymTotalCount() + ' logged</b></div>' +
     '<div><div class="dk-k" title="Exercises with a heavier weight than 4 weeks ago">Improved</div><b>' + up + '/' + total + '</b></div>' +
     '<div><div class="dk-k" title="Estimated per workout from your sets and body weight">Burn</div><b>~' + gymEstimateKcal() + '</b></div></div>' +
     gymLogHtml() +
