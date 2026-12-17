@@ -234,3 +234,58 @@ async function saveGoals(){
   await save('goals',S.goals,'goals');
   closeSheet();render();
 }
+
+/* ---------------------------------------------------------------------------
+ * SLIDING TAB BAR (v1.38, phone)
+ * Besides tapping, you can put a finger on the glass tab bar and slide: the glass
+ * bubble follows the finger (slightly lifted) and snaps to the tab you let go on.
+ * A short tap still works as before (the browser's click on the button).
+ * ------------------------------------------------------------------------- */
+(function () {
+  var tabs = $('tabs'), pill = $('pill'), ids = ['today', 'cal', 'gym'], drag = null, noClickUntil = 0;
+  if (!tabs || !pill) return;
+  function btns() { return ids.map(function (t) { return $('tb-' + t); }); }
+  /** Index of the tab whose centre is nearest to screen x. */
+  function nearest(x) {
+    var best = 0, bd = 1e9;
+    btns().forEach(function (b, i) { var r = b.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2)); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function follow(x) {
+    var r = tabs.getBoundingClientRect(), w = pill.offsetWidth;
+    var left = Math.max(4, Math.min(r.width - w - 4, x - r.left - w / 2));
+    pill.style.transform = 'translateX(' + (left - 4) + 'px) scale(1.08)';
+    var i = nearest(x);
+    btns().forEach(function (b, j) { b.classList.toggle('hov', j === i); });
+  }
+  function stop() {
+    tabs.classList.remove('dragging');
+    btns().forEach(function (b) { b.classList.remove('hov'); });
+  }
+  tabs.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    drag = { x0: e.clientX, id: e.pointerId, moved: false };
+  });
+  tabs.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.abs(e.clientX - drag.x0) < 6) return;   // still a tap
+      drag.moved = true;
+      try { tabs.setPointerCapture(e.pointerId); } catch (err) { }
+      tabs.classList.add('dragging');
+    }
+    follow(e.clientX);
+  });
+  tabs.addEventListener('pointerup', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag; drag = null;
+    if (!d.moved) return;                                // a tap: the click handles it
+    stop();
+    noClickUntil = Date.now() + 400;
+    var t = ids[nearest(e.clientX)];
+    if (t !== S.tab) setTab(t); else syncTabs();
+  });
+  tabs.addEventListener('pointercancel', function () { if (drag) { drag = null; stop(); syncTabs(); } });
+  // After a slide, ignore the click the browser may still send to the button.
+  tabs.addEventListener('click', function (e) { if (Date.now() < noClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
