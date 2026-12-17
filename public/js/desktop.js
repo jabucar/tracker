@@ -126,14 +126,14 @@ function renderDesk(){
   h += '<div class="dk-col dk-a">' +
     '<div class="dk-dayhead"><div><div class="dk-k">' + (isT ? 'Today' : 'Selected day') + '</div><div class="dk-dayt">' + (isT ? fmtDate(td) : fmtDate(S.view)) + '</div></div>' +
     (isT ? '' : '<button class="dk-btn" onclick="deskPick(today())">Back to today</button>') + '</div>' +
-    summary(S.view) + deskCalendar() + '</div>';
+    summary(S.view) + goodDayHtml(S.view) + deskWater(S.view) + deskPlate(S.view) + deskCalendar() + '</div>';
   // MIDDLE: analysis
-  h += '<div class="dk-col dk-b">' + deskKpis() + deskCalChart() +
+  h += '<div class="dk-col dk-b">' + deskTip() + deskKpis() + deskCalChart() +
     '<div class="dk-2">' + deskCompare() + deskSplit() + '</div>' +
     '<div class="dk-2">' + deskWeekday() + deskTopFoods() + '</div>' +
-    deskInsights() + '</div>';
+    deskInsights() + deskShop() + '</div>';
   // RIGHT: weight + gym
-  h += '<div class="dk-col dk-c">' + deskWeight() + deskGym() + '</div>';
+  h += '<div class="dk-col dk-c">' + deskWeight() + deskBody() + deskGym() + '</div>';
   h += '</div><div class="today-version">Tracker ' + CURRENT_VERSION + ' · desktop layout</div></div>';
 
   $('app').innerHTML = h;
@@ -289,7 +289,7 @@ function deskTopFoods(){
 
 /* ---------- Written insights ---------- */
 function deskInsights(){
-  var g = S.goals, out = [], w7 = dkRange(7, 1), p7 = dkRange(7, 8), l7 = dkLogged(w7);
+  var g = S.goals, out = guideInsights(), w7 = dkRange(7, 1), p7 = dkRange(7, 8), l7 = dkLogged(w7);
   var a7 = dkAvg(w7, 'c'), b7 = dkAvg(p7, 'c');
   if (a7 != null) {
     var d = Math.round(a7) - g.c;
@@ -309,7 +309,8 @@ function deskInsights(){
   if (rate != null) {
     var bal = Math.round(rate * 7700 / 7);
     out.push('⚖️ Weight trend is ' + (Math.abs(rate) < 0.05 ? 'flat' : (rate < 0 ? 'down ' : 'up ') + pfFmt(Math.abs(rate), 2) + ' kg/week') + ', which means roughly a <b>' + (bal > 0 ? '+' : '') + nf(bal) + ' kcal/day</b> balance.' +
-      (p.goal === 'cut' && rate > -0.05 ? ' You\'re set to cut, so a slightly lower intake would get it moving.' : p.goal === 'bulk' && rate < 0.05 ? ' You\'re set to bulk, so a bit more food would help.' : ''));
+      // v1.35: only suggest a change once the trend covers 3+ weeks (guide: give the plan time, then make a small change)
+      ((p.goal === 'cut' && rate > -0.05) || (p.goal === 'bulk' && rate < 0.05) ? (trendDays() < 21 ? ' Give it a few weeks before changing anything: short-term moves are mostly water.' : p.goal === 'cut' ? ' You\'re set to cut, so a small cut of about 100–200 kcal/day would get it moving.' : ' You\'re set to bulk, so about 100–200 kcal/day more would help.') : ''));
   }
   var wk = 0; for (var i = 0; i < 7; i++) if (getGymBurnForDate(pfAddDays(today(), -i)) > 0) wk++;
   out.push('🏋️ ' + wk + ' workout' + (wk === 1 ? '' : 's') + ' in the last 7 days. ' + (isScheduledWorkout(today()) ? 'Today is a workout day' + (S.gymLog && S.gymLog[today()] ? ' and it\'s logged.' : ', not logged yet.') : 'Today is a rest day.'));
@@ -333,7 +334,7 @@ function deskCalendar(){
       st = ' style="background:' + (over ? 'rgba(255,159,10,0.55)' : 'color-mix(in srgb,var(--acc) ' + Math.round(22 + 50 * Math.min(1, x.c / g)) + '%,transparent)') + '"';
     }
     var gl = S.gymLog && S.gymLog[ds];
-    h += '<button class="' + (ds === td ? 'td ' : '') + (ds === S.view ? 'sel ' : '') + (gl ? 'gl' : '') + '"' + st + ' onclick="deskPick(\'' + ds + '\')" title="' + (x.n ? nf(x.c) + ' kcal' : 'nothing logged') + (gl ? ' · workout logged' : '') + '">' + d + '</button>';
+    h += '<button class="' + (ds === td ? 'td ' : '') + (ds === S.view ? 'sel ' : '') + (gl ? 'gl ' : '') + (isGoodDay(ds) ? 'gd' : '') + '"' + st + ' onclick="deskPick(\'' + ds + '\')" title="' + (x.n ? nf(x.c) + ' kcal' : 'nothing logged') + (gl ? ' · workout logged' : '') + '">' + d + '</button>';
   }
   h += '</div>';
   var nav = '<div class="nav"><button onclick="moveMonth(-1)">‹</button><b>' + first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</b><button onclick="moveMonth(1)">›</button></div>';
@@ -342,7 +343,7 @@ function deskCalendar(){
     '<div><div class="dk-k">Target</div><b>' + onT + '/' + logged + '</b></div>' +
     '<div><div class="dk-k">Burned</div><b>' + nf(burn) + '</b></div>' +
     '<div><div class="dk-k">Gym</div><b>' + gymN + '</b></div></div>' +
-    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,159,10,0.55)"></i>Over by 10%+</span><span><i class="gl-dot"></i>Workout logged</span></div>';
+    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,159,10,0.55)"></i>Over by 10%+</span><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div>';
   return '<div class="card dk-card" style="margin-top:4px">' + nav + h + stats + '</div>';
 }
 

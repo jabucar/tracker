@@ -29,7 +29,7 @@ function bcRemember(p){
 function bcRecent(){var c=bcCache();return Object.keys(c).map(function(k){return c[k]}).sort(function(a,b){return b.at-a.at}).slice(0,6)}
 
 /** Totals for the chosen grams. */
-function bcCalc(p,g){var k=g/100;return {c:Math.round(p.per.k*k),p:Math.round(p.per.p*k*10)/10,cb:Math.round(p.per.c*k*10)/10,f:Math.round(p.per.f*k*10)/10}}
+function bcCalc(p,g){var k=g/100;return {c:Math.round(p.per.k*k),p:Math.round(p.per.p*k*10)/10,cb:Math.round(p.per.c*k*10)/10,f:Math.round(p.per.f*k*10)/10,fi:Math.round((p.per.fi||0)*k*10)/10}}
 
 function bcHtml(){
   var b=S.bc,h='';
@@ -183,7 +183,7 @@ async function bcLookup(code){
 /** Logs the product: 0 = add to today, 1 = save as meal and add to today. */
 async function bcUse(mode){
   var b=S.bc,p=b.prod;if(!p)return;var g=num(b.grams);if(!g){$('bcg').focus();return}
-  var t=bcCalc(p,g),e={id:uid(),n:(p.name+' ('+g+' g)').slice(0,70),c:t.c,p:t.p,cb:t.cb,f:t.f};
+  var t=bcCalc(p,g),e={id:uid(),n:(p.name+' ('+g+' g)').slice(0,70),c:t.c,p:t.p,cb:t.cb,f:t.f};if(t.fi)e.fi=t.fi;
   if(mode===1){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
   var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);
   b.prod=null;b.grams='';b.manual='';closeSheet();render();

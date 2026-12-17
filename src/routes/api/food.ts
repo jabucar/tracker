@@ -31,7 +31,7 @@ type Product = {
   brand: string;
   qty: string;
   serving: number;
-  per: { k: number; p: number; c: number; f: number };
+  per: { k: number; p: number; c: number; f: number; fi: number };
   missing: boolean;
 };
 type Hit = { at: number; found: boolean; product?: Product | undefined };
@@ -49,7 +49,7 @@ function toProduct(code: string, p: any): Product | null {
   let k = n(m["energy-kcal_100g"]);
   // Some products only give kJ.
   if (!k && n(m["energy_100g"])) k = Math.round(n(m["energy_100g"]) / 4.184);
-  const per = { k, p: n(m["proteins_100g"]), c: n(m["carbohydrates_100g"]), f: n(m["fat_100g"]) };
+  const per = { k, p: n(m["proteins_100g"]), c: n(m["carbohydrates_100g"]), f: n(m["fat_100g"]), fi: n(m["fiber_100g"]) };
   const name = String(
     p?.product_name_hr || p?.product_name || p?.product_name_en || p?.generic_name || "",
   ).trim();
