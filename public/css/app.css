@@ -1644,3 +1644,112 @@ input:focus, textarea:focus { border-color: var(--blue); }
 .ed-row { margin-top: 8px; }
 .ed-row .btn { margin-top: 0; }
 .btn.g2.del { color: var(--over); }
+
+/* ---------- v1.42: Calendar tab rework (calendar.js) ----------
+   Day cells show the day and its kcal; the fill says how the day went:
+   pale blue = under the goal, blue = within ±10%, orange = over. The same
+   three colours are used by the Week/Month bars and the desktop chart. */
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px; }
+.cal-head h1 { margin: 0; }
+.cal-card { padding: 16px 14px 14px; }
+.cal-card .nav { margin: 0 2px 2px; }
+.cal.cal2 { gap: 5px; margin-top: 10px; }
+.cal.cal2 .h { font-size: 11px; padding: 2px 0 0; }
+.cal.cal2 .no { display: block; }
+.cal.cal2 button {
+  aspect-ratio: auto; height: 50px; border-radius: 13px; padding: 6px 0 5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  background: var(--pill); color: var(--fg); font-family: var(--font);
+  transition: transform 0.12s;
+}
+.cal.cal2 button b { font-size: 15px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.cal.cal2 button small { font-size: 10px; font-weight: 700; line-height: 1; min-height: 10px; color: var(--mut); font-variant-numeric: tabular-nums; letter-spacing: -0.1px; }
+.cal.cal2 button.st-none b { color: var(--mut); font-weight: 600; }
+.cal.cal2 button.st-under { background: color-mix(in srgb, var(--acc) 9%, var(--card)); }
+.cal.cal2 button.st-under small { color: color-mix(in srgb, var(--acc) 70%, var(--mut)); }
+.cal.cal2 button.st-on { background: color-mix(in srgb, var(--acc) 24%, var(--card)); }
+.cal.cal2 button.st-on small { color: var(--acc); }
+.cal.cal2 button.st-over { background: color-mix(in srgb, var(--warn) 22%, var(--card)); }
+.cal.cal2 button.st-over small { color: #b35f00; }
+.cal.cal2 button.fut { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.cal.cal2 button.fut b { color: var(--mut2); }
+.cal.cal2 button.td { box-shadow: inset 0 0 0 2px var(--blue); }
+.cal.cal2 button.gl { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--gl); }
+.cal.cal2 button.gl.td { box-shadow: inset 0 0 0 2px var(--blue), 0 0 0 2px var(--card), 0 0 0 3.5px var(--gl); }
+.cal.cal2 button.sel { background: var(--blue) !important; color: #fff !important; }
+.cal.cal2 button.sel b, .cal.cal2 button.sel small { color: #fff; }
+.cal.cal2 button.sel small { opacity: 0.85; }
+.cal.cal2 button.gd::after { top: 4px; right: 4px; width: 7px; height: 7px; }
+.cal.cal2 button:active { transform: scale(0.94); }
+.cal.cal2 button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.cal-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; margin: 14px 0 0; font-size: 11px; font-weight: 600; color: var(--mut); }
+.cal-key span { display: inline-flex; align-items: center; gap: 5px; }
+.cal-key i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; }
+.cal-key .k-under { background: color-mix(in srgb, var(--acc) 14%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 25%, transparent); }
+.cal-key .k-on { background: color-mix(in srgb, var(--acc) 34%, var(--card)); }
+.cal-key .k-over { background: color-mix(in srgb, var(--warn) 34%, var(--card)); }
+.cal-key .gl-dot { width: 10px; height: 10px; border-radius: 50%; }
+.cal-key .gd-dot { width: 8px; height: 8px; border-radius: 50%; }
+.cal-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; border-top: 0.5px solid var(--line); padding-top: 12px; }
+.cal-sum > div { text-align: center; min-width: 0; }
+.cal-sum > div + div { border-left: 0.5px solid var(--line); }
+.cal-sum span { display: block; font-size: 11px; font-weight: 600; color: var(--mut); white-space: nowrap; }
+.cal-sum b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.3px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.cal-sum b small { font-size: 12px; font-weight: 600; color: var(--mut); }
+
+/* Week / Month chart */
+.tr-card { padding: 14px 14px 12px; }
+.tr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tr-seg button { font-size: 13px; padding: 6px 12px; }
+.tr-nav { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tr-nav > div { text-align: center; min-width: 96px; }
+.tr-nav b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.tr-nav span { display: block; font-size: 11px; font-weight: 600; color: var(--mut); margin-top: 1px; }
+.tr-nav button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--pill); color: var(--fg); font-size: 18px; cursor: pointer; flex: none; }
+.tr-nav button:disabled { opacity: 0.3; cursor: default; }
+.tr-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 6px; }
+.tr-sum > div { background: var(--card2); border-radius: 14px; padding: 9px 10px; min-width: 0; }
+.tr-sum span { display: block; font-size: 11px; font-weight: 600; color: var(--mut); }
+.tr-sum b { display: block; font-size: 20px; font-weight: 800; letter-spacing: -0.4px; margin: 2px 0 1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tr-sum b small { font-size: 12px; font-weight: 600; color: var(--mut); letter-spacing: 0; }
+.tr-sum em { display: block; font-style: normal; font-size: 11px; font-weight: 600; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-sum .c-on { color: var(--acc); }
+.tr-sum .c-over { color: #c46a00; }
+.tr-svg { display: block; overflow: visible; }
+.tr-svg .tb { cursor: pointer; }
+.tr-svg .b-on { fill: var(--acc); }
+.tr-svg .b-under { fill: color-mix(in srgb, var(--acc) 42%, var(--card)); }
+.tr-svg .b-over { fill: var(--warn); }
+.tr-svg .b-today { opacity: 0.5; }
+.tr-svg .b-none { fill: none; stroke: var(--mut2); stroke-width: 1; stroke-dasharray: 2 2; }
+.tr-svg .b-selmark { fill: var(--fg); }
+.tr-svg .tv { font-size: 10px; font-weight: 700; fill: var(--fg); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.tr-svg .tx { font-size: 10px; font-weight: 600; fill: var(--mut); text-anchor: middle; }
+.tr-svg .tx.tdy { fill: var(--blue); font-weight: 800; }
+.tr-svg .tx.sl { fill: var(--fg); font-weight: 800; }
+.tr-svg .t-axis { stroke: rgba(15,23,42,0.14); }
+.tr-svg .t-goal { stroke: var(--acc); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.85; pointer-events: none; }
+.tr-svg .t-avg { stroke: var(--fg); stroke-width: 1.5; opacity: 0.55; pointer-events: none; }
+.tr-key { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 8px; font-size: 11px; font-weight: 600; color: var(--mut); }
+.tr-key span { display: inline-flex; align-items: center; gap: 5px; }
+.tr-key i { display: inline-block; width: 14px; height: 0; }
+.tr-key .t-goal-k { border-top: 1.5px dashed var(--acc); }
+.tr-key .t-avg-k { border-top: 1.5px solid rgba(15,23,42,0.55); }
+.tr-key .b-none-k { width: 10px; height: 4px; border: 1px dashed var(--mut2); border-radius: 2px; }
+.tr-note { font-size: 11px; color: var(--mut); text-align: center; margin-top: 6px; line-height: 1.4; }
+.cal-dayhead { display: flex; align-items: center; justify-content: space-between; margin: 22px 6px 10px; }
+.cal-dayhead .sec { margin: 0; }
+.cal-dayhead button { border: 0; background: var(--card); color: var(--blue); font: 600 13px var(--font); padding: 6px 12px; border-radius: 999px; cursor: pointer; box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+@media (max-width: 380px) {
+  .cal.cal2 { gap: 4px; }
+  .cal.cal2 button { height: 46px; border-radius: 11px; }
+  .cal.cal2 button b { font-size: 14px; }
+  .cal.cal2 button small { font-size: 9px; }
+  .tr-sum b { font-size: 17px; }
+  .tr-nav > div { min-width: 80px; }
+}
+/* Desktop: the calendar sits in the left column */
+.desk .cal.cal2 button { height: 48px; }
+.desk .cal.cal2 button:hover { filter: brightness(0.97); }
+.desk .cal.cal2 button.sel:hover { filter: none; }
+@media (prefers-reduced-motion: reduce) { .cal.cal2 button { transition: none; } }

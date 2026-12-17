@@ -244,23 +244,7 @@ function render(){
   }else if(S.tab==='gym'){
     h=gymTabHtml();
   }else{
-    var y=+S.cal.slice(0,4),mo=+S.cal.slice(5,7),first=new Date(y,mo-1,1),dim=new Date(y,mo,0).getDate();
-    var off=(first.getDay()+6)%7,mData=S.months[S.cal]||{},td=today();
-    var burnActive = !!S.includeBurned;
-    h='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;margin-bottom:4px"><h1 style="margin:0">Calendar</h1><div class="pf-rg cal-mode"><button class="'+(burnActive?'':'on')+'" onclick="if(S.includeBurned)toggleBurnedCal()">Food</button><button class="'+(burnActive?'on':'')+'" onclick="if(!S.includeBurned)toggleBurnedCal()">Net</button></div></div><div class="cal-hint">'+(burnActive?'Showing <b>net</b> calories: food eaten minus calories burned (steps + gym).':'Showing calories <b>eaten</b> from food only.')+'</div><div class="card"><div class="nav"><button onclick="moveMonth(-1)">‹</button><b>'+first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</b><button onclick="moveMonth(1)">›</button></div><div class="cal">';
-    ['M','T','W','T','F','S','S'].forEach(function(d){h+='<div class="h">'+d+'</div>'});
-    for(var i=0;i<off;i++)h+='<button class="no" disabled></button>';
-    for(var d=1;d<=dim;d++){
-      var ds=S.cal+'-'+(d<10?'0':'')+d,has=mData[ds]&&mData[ds].length,st='';
-      if(has){var c=tot(mData[ds]).c;
-      if(S.includeBurned){ c = Math.max(0, c - getBurned(ds)); }
-      var q=Math.min(1,c/S.goals.c);st=' style="background:color-mix(in srgb,var(--acc) '+Math.round(22+50*q)+'%,transparent)"'}
-      h+='<button class="'+(ds===td?'td ':'')+(ds===S.view?'sel ':'')+(S.gymLog&&S.gymLog[ds]?'gl ':'')+(isGoodDay(ds)?'gd':'')+'"'+st+' onclick="pickDay(\''+ds+'\')"'+(S.gymLog&&S.gymLog[ds]?' title="Workout logged"':'')+'>'+d+'</button>';
-    }
-    h+='</div><div class="cal-legend"><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div></div>';
-    h+=calorieChartHtml();
-    h+=statsHtml();
-    h+='<div class="sec" style="margin-top:6px">'+fmtDate(S.view)+'</div>'+summary(S.view)+waterHtml(S.view)+goodDayHtml(S.view);
+    h=calTabHtml(); // calendar.js (v1.42)
   }
   $('app').innerHTML=h;syncTabs();
   void $('app').offsetWidth;

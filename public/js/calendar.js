@@ -1,248 +1,188 @@
-// CALENDAR CHART & STATS
-/** Sets the calendar chart range ('week' or 'month') and re-renders. */
-function setChartRange(r){
-  S.chartRange = r;
-  render();
+/* =====================================================================
+ * CALENDAR TAB (v1.42 rework)
+ * ---------------------------------------------------------------------
+ * Shared by the phone Calendar tab and the desktop dashboard:
+ *   calDay(ds, mode)     one day: food, burned, net, status vs goal
+ *   calGridHtml(pick)    month grid; every day shows its kcal and a colour
+ *                        (under / within 10% / over the goal)
+ *   calLegendHtml()      what the colours, rings and dots mean
+ *   calMonthSumHtml()    avg per day, days on goal, days logged, workouts
+ * Phone only:
+ *   calTrendHtml()       Week / Month bar chart with its own ‹ › navigation and
+ *                        a summary row (avg per day, days on goal, balance)
+ *
+ * How the numbers are counted (same rules as the desktop dashboard):
+ *   - A day counts as "logged" when it has at least one food entry. A day with
+ *     only steps or a workout is not logged, so it never pulls the average down.
+ *   - Averages and the balance use finished days only. Today is drawn (lighter,
+ *     "so far") but counts once it ends.
+ *   - "On goal" = within ±10% of the daily calorie goal.
+ *   - Net mode: food eaten minus calories burned (steps + gym + added).
+ *
+ * v1.41 and older bugs fixed here:
+ *   - The week line dropped to 0 on every day with nothing logged.
+ *   - The week always showed the current week and read last month's days from a
+ *     month that was often not loaded (weeks across two months showed 0).
+ *   - "This week / This month" compared the total with 7 × or 31 × the goal on
+ *     day one, so "left" was always huge. Now the balance uses logged days only.
+ *   - Today's half-logged day was part of the average.
+ * ===================================================================== */
+
+var CAL_WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+/** 'on' within ±10% of the goal, 'under' below, 'over' above. */
+function calStatus(v, g){ return v > g * 1.1 ? 'over' : v >= g * 0.9 ? 'on' : 'under'; }
+
+/** One day. mode 'net' subtracts burned calories, anything else uses food only. */
+function calDay(ds, mode){
+  var l = dayList(ds), t = tot(l), b = getBurned(ds), td = today();
+  var v = mode === 'net' ? t.c - b : t.c;
+  return { d: ds, n: l.length, food: t.c, burn: b, v: v, st: l.length ? calStatus(v, S.goals.c) : 'none', today: ds === td, fut: ds > td };
+}
+function calMode(){ return S.includeBurned ? 'net' : 'food'; }
+
+/** Short kcal for small spaces: 850, 1.9k, −120. */
+function calK(v){ var a = Math.abs(Math.round(v)), s = v < 0 ? '−' : ''; return s + (a >= 1000 ? (Math.round(a / 100) / 10) + 'k' : a); }
+function calDS(y, m, d){ return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2); }
+function calMonthDays(ym){ var y = +ym.slice(0,4), m = +ym.slice(5,7), n = new Date(y, m, 0).getDate(), out = []; for (var d = 1; d <= n; d++) out.push(calDS(y, m, d)); return out; }
+function calWeekDays(mon){ var out = []; for (var i = 0; i < 7; i++) out.push(pfAddDays(mon, i)); return out; }
+/** The Monday of the week shown in the Week chart (follows the selected day). */
+function calWeekStart(){ if (!S.wk) S.wk = getWeekMonday(S.view || today()); return S.wk; }
+
+/** Loads any month the given days need that isn't loaded yet, then redraws. */
+var calLoading = {};
+function calEnsure(days){
+  days.forEach(function(ds){
+    var m = ds.slice(0,7);
+    if (S.months[m] || calLoading[m] || ds > today()) return;
+    calLoading[m] = true;
+    loadMonth(m).catch(function(){ S.months[m] = S.months[m] || {}; }).then(function(){ delete calLoading[m]; if (!S.sheet) render(); });
+  });
 }
 
-// CALORIE TREND CHART
-/** Builds the SVG calorie trend chart for the calendar tab.
- * Supports 'week' (Mon–Sun) and 'month' (1–end of month) ranges.
- * Draws: goal line (green dashed), average line (red), data points, connecting polyline.
- * Points are clickable to pick that day.
- */
-function calorieChartHtml(){
-  var range = S.chartRange || 'week'; // 'week' (tekući tjedan pon-ned) or 'month' (tekući mjesec 1-dim)
-  var g = S.goals;
-  var td = today(), tDate = new Date(td + 'T12:00:00');
-  
-  var days = [];
-  var totalC = 0, loggedCount = 0;
-  var maxC = Math.max(g.c * 1.3, 3500);
+/** Totals over finished, logged days: { n, avg, on, bal, sum }. */
+function calSummary(days){
+  var fin = days.filter(function(x){ return x.n && !x.today && !x.fut; }), g = S.goals.c, sum = 0, on = 0;
+  fin.forEach(function(x){ sum += x.v; if (x.st === 'on') on++; });
+  return { n: fin.length, sum: sum, avg: fin.length ? sum / fin.length : null, on: on, bal: sum - fin.length * g };
+}
 
-  if (range === 'week') {
-    // Tekući tjedan: počinje u ponedjeljak i resetira se svaki tjedan
-    var dow = (tDate.getDay() + 6) % 7; // 0 = Ponedjeljak
-    var weekStart = new Date(tDate);
-    weekStart.setDate(tDate.getDate() - dow);
-    var weekLabels = ['Mo','Tu','We','Th','Fr','Sa','Su'];
-
-    for (var wi = 0; wi < 7; wi++) {
-      var wd = new Date(weekStart);
-      wd.setDate(weekStart.getDate() + wi);
-      var wds = wd.toISOString().slice(0, 10);
-      var ym = wds.slice(0, 7);
-      var mData = S.months[ym] || {};
-      var list = mData[wds] || [];
-      var rawCal = list.length ? tot(list).c : 0;
-      var b = getBurned(wds);
-      var cal = S.includeBurned ? Math.max(0, rawCal - b) : rawCal;
-      var hasData = rawCal > 0 || (S.includeBurned && b > 0);
-      var isFuture = wds > td;
-
-      if (hasData) {
-        totalC += cal;
-        loggedCount++;
-        if (cal * 1.15 > maxC) maxC = cal * 1.15;
-      }
-
-      days.push({
-        date: wds,
-        dayNum: wd.getDate(),
-        label: weekLabels[wi],
-        cal: cal,
-        hasData: hasData,
-        isFuture: isFuture
-      });
-    }
-  } else {
-    // Tekući mjesec: počinje od 1. u mjesecu do kraja mjeseca
-    var y = +S.cal.slice(0, 4), mo = +S.cal.slice(5, 7);
-    var dim = new Date(y, mo, 0).getDate();
-    var mData = S.months[S.cal] || {};
-
-    for (var d = 1; d <= dim; d++) {
-      var ds = S.cal + '-' + (d < 10 ? '0' : '') + d;
-      var list = mData[ds] || [];
-      var rawCal = list.length ? tot(list).c : 0;
-      var b = getBurned(ds);
-      var cal = S.includeBurned ? Math.max(0, rawCal - b) : rawCal;
-      var hasData = rawCal > 0 || (S.includeBurned && b > 0);
-      var isFuture = ds > td;
-
-      if (hasData) {
-        totalC += cal;
-        loggedCount++;
-        if (cal * 1.15 > maxC) maxC = cal * 1.15;
-      }
-
-      days.push({
-        date: ds,
-        dayNum: d,
-        label: '' + d,
-        cal: cal,
-        hasData: hasData,
-        isFuture: isFuture
-      });
-    }
-  }
-
-  var numDays = days.length;
-  var avg = loggedCount > 0 ? Math.round(totalC / loggedCount) : 0;
-  if (avg * 1.15 > maxC) maxC = avg * 1.15;
-
-  var svgW = range === 'week' ? 340 : Math.max(340, numDays * 14 + 50);
-  var svgH = 175;
-  var padL = 40, padR = 18, padT = 24, padB = 30;
-  var chartW = svgW - padL - padR;
-  var chartH = svgH - padT - padB;
-
-  function getY(val) {
-    if (maxC <= 0) return padT + chartH;
-    return padT + chartH * (1 - Math.min(1, val / maxC));
-  }
-
-  var goalY = getY(g.c);
-  var avgY = avg > 0 ? getY(avg) : null;
-
-  var stepX = numDays > 1 ? chartW / (numDays - 1) : chartW;
-  var points = [];
-  var activePoints = [];
-
-  days.forEach(function(item, idx){
-    var x = padL + idx * stepX;
-    var y = getY(item.cal);
-    var p = { x: x, y: y, item: item, idx: idx };
-    points.push(p);
-    if (item.hasData || (!item.isFuture && range === 'week')) {
-      activePoints.push(p);
-    }
+/* ---------- Month grid (phone + desktop) ---------- */
+/** pick: name of the function a tap calls with the date ('pickDay' or 'deskPick'). */
+function calGridHtml(pick, mode){
+  mode = mode || calMode();
+  var y = +S.cal.slice(0,4), mo = +S.cal.slice(5,7), off = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
+  var h = '<div class="cal cal2">';
+  ['M','T','W','T','F','S','S'].forEach(function(d){ h += '<div class="h">' + d + '</div>'; });
+  for (var i = 0; i < off; i++) h += '<span class="no"></span>';
+  calMonthDays(S.cal).forEach(function(ds){
+    var x = calDay(ds, mode), gl = S.gymLog && S.gymLog[ds], gd = isGoodDay(ds);
+    var tip = fmtDate(ds) + ': ' + (x.n ? nf0(x.v) + ' kcal' + (mode === 'net' ? ' net' : '') + (x.today ? ' so far' : '') : 'nothing logged') + (gl ? ', workout logged' : '') + (gd ? ', good day' : '');
+    h += '<button class="st-' + x.st + (x.today ? ' td' : '') + (x.fut ? ' fut' : '') + (ds === S.view ? ' sel' : '') + (gl ? ' gl' : '') + (gd ? ' gd' : '') + '" onclick="' + pick + '(\'' + ds + '\')" title="' + tip + '" aria-label="' + tip + '">' +
+      '<b>' + (+ds.slice(8)) + '</b><small>' + (x.n ? calK(x.v) : '') + '</small></button>';
   });
+  return h + '</div>';
+}
 
-  var linePointsStr = activePoints.map(function(p){ return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+function calLegendHtml(){
+  return '<div class="cal-key">' +
+    '<span><i class="k-under"></i>Under</span><span><i class="k-on"></i>On goal ±10%</span><span><i class="k-over"></i>Over</span>' +
+    '<span><i class="gl-dot"></i>Workout</span><span><i class="gd-dot"></i>Good day</span></div>';
+}
 
-  var dotsSvg = '';
-  points.forEach(function(p){
-    var isSel = p.item.date === S.view;
-    var isToday = p.item.date === today();
-    var hasVal = p.item.hasData;
-    var col = hasVal ? 'var(--acc)' : 'rgba(20,20,20,0.2)';
-    var r = isSel ? 6 : (range === 'week' ? 4.5 : 3);
-    
-    dotsSvg += '<g class="cpt" onclick="pickDay(&quot;' + p.item.date + '&quot;)" style="cursor:pointer">';
-    dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (r + 7) + '" fill="transparent" />';
-    
-    if (hasVal || !p.item.isFuture) {
-      dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + (isSel ? 'var(--fg)' : col) + '" stroke="var(--card)" stroke-width="2" />';
-    } else {
-      dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + (padT + chartH) + '" r="2" fill="rgba(20,20,20,0.15)" />';
+/** Four numbers for the month on screen. */
+function calMonthSumHtml(mode){
+  mode = mode || calMode();
+  var days = calMonthDays(S.cal), list = days.map(function(d){ return calDay(d, mode); }), s = calSummary(list), td = today();
+  var logged = list.filter(function(x){ return x.n; }).length, past = list.filter(function(x){ return !x.fut; }).length;
+  var gym = days.filter(function(d){ return d <= td && getGymBurnForDate(d) > 0; }).length;
+  return '<div class="cal-sum">' +
+    '<div><span>Avg a day</span><b>' + (s.avg == null ? '—' : nf0(s.avg)) + '</b></div>' +
+    '<div><span>On goal</span><b>' + s.on + '<small>/' + s.n + '</small></b></div>' +
+    '<div><span>Logged</span><b>' + logged + '<small>/' + past + '</small></b></div>' +
+    '<div><span>Workouts</span><b>' + gym + '</b></div></div>';
+}
+
+/* ---------- Week / Month chart (phone) ---------- */
+function setChartRange(r){ S.chartRange = r; render(); }
+/** Moves the Week chart by n weeks (never past the current week). */
+function moveWeek(n){
+  var w = pfAddDays(calWeekStart(), 7 * n), cur = getWeekMonday(today());
+  S.wk = w > cur ? cur : w;
+  render();
+}
+function calRangeTitle(days){
+  var a = new Date(days[0] + 'T12:00:00'), b = new Date(days[days.length - 1] + 'T12:00:00');
+  if (days.length > 7) return a.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  var same = a.getMonth() === b.getMonth();
+  return a.getDate() + (same ? '' : ' ' + a.toLocaleDateString('en-GB', { month: 'short' })) + ' – ' + b.getDate() + ' ' + b.toLocaleDateString('en-GB', { month: 'short' });
+}
+
+function calTrendHtml(){
+  var range = S.chartRange === 'month' ? 'month' : 'week', mode = calMode(), g = S.goals.c, td = today();
+  var dates = range === 'week' ? calWeekDays(calWeekStart()) : calMonthDays(S.cal);
+  calEnsure(dates);
+  var days = dates.map(function(d){ return calDay(d, mode); }), s = calSummary(days);
+  var isCur = range === 'week' ? dates.indexOf(td) >= 0 : S.cal === td.slice(0,7);
+  var canNext = range === 'week' ? !isCur : true;
+
+  // Chart geometry (viewBox scales to the card width)
+  var W = 340, H = range === 'week' ? 176 : 150, L = 8, R = 8, T = range === 'week' ? 20 : 12, B = 22;
+  var mx = g * 1.25; days.forEach(function(x){ if (x.n && x.v > mx) mx = x.v * 1.08; });
+  var n = days.length, cw = (W - L - R) / n, bw = Math.max(4, Math.min(26, cw * (range === 'week' ? 0.56 : 0.62)));
+  function Y(v){ return T + (H - T - B) * (1 - Math.max(0, v) / mx); }
+  var base = Y(0), sv = '';
+  days.forEach(function(x, i){
+    var cx = L + i * cw + cw / 2, sel = x.d === S.view;
+    var tip = fmtDate(x.d) + ': ' + (x.n ? nf0(x.v) + ' kcal' + (x.today ? ' so far' : '') : x.fut ? 'coming up' : 'nothing logged');
+    sv += '<g class="tb' + (sel ? ' sel' : '') + '" onclick="pickDay(\'' + x.d + '\')"><title>' + esc(tip) + '</title>' +
+      '<rect x="' + (L + i * cw).toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + H + '" fill="transparent"/>';
+    if (x.n) {
+      var y = Math.min(Y(x.v), base - 3);
+      sv += '<rect class="b-' + x.st + (x.today ? ' b-today' : '') + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (base - y).toFixed(1) + '" rx="' + Math.min(6, bw / 2).toFixed(1) + '"/>';
+      if (range === 'week') sv += '<text class="tv" x="' + cx.toFixed(1) + '" y="' + (y - 6).toFixed(1) + '">' + calK(x.v) + '</text>';
+    } else if (!x.fut) {
+      // nothing logged: a hollow stub so it reads as "missing", not as 0 kcal
+      sv += '<rect class="b-none" x="' + (cx - bw / 2).toFixed(1) + '" y="' + (base - 4) + '" width="' + bw.toFixed(1) + '" height="4" rx="2"/>';
     }
-    
-    if ((range === 'week' && hasVal) || (isSel && hasVal)) {
-      dotsSvg += '<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 8).toFixed(1) + '" font-size="9" font-weight="700" fill="' + (isSel ? 'var(--fg)' : 'var(--acc)') + '" text-anchor="middle">' + Math.round(p.item.cal) + '</text>';
-    }
-    
-    var showLabel = range === 'week' || p.item.dayNum === 1 || p.item.dayNum % 5 === 0 || p.item.dayNum === numDays || isSel;
-    if (showLabel) {
-      dotsSvg += '<text x="' + p.x.toFixed(1) + '" y="' + (svgH - 8) + '" font-size="9" font-weight="' + (isSel || isToday ? '700' : '500') + '" fill="' + (isSel ? 'var(--fg)' : isToday ? 'var(--acc)' : 'var(--mut)') + '" text-anchor="middle">' + p.item.label + '</text>';
-    }
-    dotsSvg += '</g>';
+    if (sel) sv += '<rect class="b-selmark" x="' + (cx - bw / 2 - 3).toFixed(1) + '" y="' + (base + 3) + '" width="' + (bw + 6).toFixed(1) + '" height="3" rx="1.5"/>';
+    var dn = +x.d.slice(8), lab = range === 'week' ? CAL_WD[i].slice(0,2) + ' ' + dn : (dn === 1 || dn % 5 === 0 || sel || x.today ? '' + dn : '');
+    if (lab) sv += '<text class="tx' + (x.today ? ' tdy' : '') + (sel ? ' sl' : '') + '" x="' + cx.toFixed(1) + '" y="' + (H - 5) + '">' + lab + '</text>';
+    sv += '</g>';
   });
+  var gy = Y(g).toFixed(1);
+  sv = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + base + '" y2="' + base + '" class="t-axis"/>' + sv +
+    '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" class="t-goal"/>' +
+    (s.avg != null ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(s.avg).toFixed(1) + '" y2="' + Y(s.avg).toFixed(1) + '" class="t-avg"/>' : '');
 
-  var titleText = S.includeBurned ? 'Net Calorie Trend' : 'Calorie Trend';
+  var pct = s.avg == null ? null : Math.round((s.avg - g) / g * 100);
+  var avgCol = s.avg == null ? '' : calStatus(s.avg, g);
+  var balTxt = s.n ? (s.bal > 0 ? '+' : s.bal < 0 ? '−' : '') + nf0(Math.abs(s.bal)) : '—';
+  var sum = '<div class="tr-sum">' +
+    '<div><span>Avg a day</span><b>' + (s.avg == null ? '—' : nf0(s.avg)) + '</b><em class="c-' + avgCol + '">' + (pct == null ? 'no finished days' : (pct > 0 ? '+' : pct < 0 ? '−' : '±') + Math.abs(pct) + '% vs goal') + '</em></div>' +
+    '<div><span>On goal</span><b>' + s.on + '<small> of ' + s.n + '</small></b><em>within ±10%</em></div>' +
+    '<div><span>Balance</span><b class="c-' + (s.n ? (avgCol === 'over' ? 'over' : 'on') : '') + '">' + balTxt + '</b><em>' + (s.n ? 'kcal ' + (s.bal > 0 ? 'over' : 'under') + ' goal' : 'nothing to count yet') + '</em></div></div>';
 
-  return '<div class="card" style="margin-top:14px;padding:16px 14px 12px">' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
-      '<div>' +
-        '<div style="font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:0.5px">' + titleText + '</div>' +
-        '<div style="font-size:20px;font-weight:800;color:var(--fg);margin-top:2px">' +
-          avg + ' <small style="font-size:12px;font-weight:600;color:rgba(255,79,31,0.9)">avg kcal</small>' +
-        '</div>' +
-      '</div>' +
-      '<div style="display:flex;background:var(--pill);border-radius:10px;padding:2px">' +
-        '<button onclick="setChartRange(&quot;week&quot;)" style="border:0;background:' + (range === 'week' ? 'var(--pill2)' : 'none') + ';color:' + (range === 'week' ? 'var(--fg)' : 'var(--mut)') + ';font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer">Week</button>' +
-        '<button onclick="setChartRange(&quot;month&quot;)" style="border:0;background:' + (range === 'month' ? 'var(--pill2)' : 'none') + ';color:' + (range === 'month' ? 'var(--fg)' : 'var(--mut)') + ';font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer">Month</button>' +
-      '</div>' +
-    '</div>' +
-    '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
-      '<svg width="' + svgW + '" height="' + svgH + '" viewBox="0 0 ' + svgW + ' ' + svgH + '" style="display:block">' +
-        '<!-- Zero axis line -->' +
-        '<line x1="' + padL + '" y1="' + (padT + chartH) + '" x2="' + (svgW - padR) + '" y2="' + (padT + chartH) + '" stroke="rgba(20,20,20,0.12)" stroke-width="1"/>' +
-        '<!-- Green Dashed Line for Daily Limit (Goal) -->' +
-        '<line x1="' + padL + '" y1="' + goalY.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + goalY.toFixed(1) + '" stroke="var(--acc)" stroke-dasharray="4 4" stroke-width="1.5" opacity="0.8"/>' +
-        '<text x="' + (padL - 4) + '" y="' + (goalY + 3).toFixed(1) + '" font-size="9" font-weight="700" fill="var(--acc)" text-anchor="end">' + g.c + '</text>' +
-        (avgY !== null ? (
-          '<!-- Transparent Red Line for Average -->' +
-          '<line x1="' + padL + '" y1="' + avgY.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + avgY.toFixed(1) + '" stroke="rgba(255,79,31, 0.55)" stroke-width="2"/>' +
-          '<text x="' + (svgW - padR) + '" y="' + (avgY - 4).toFixed(1) + '" font-size="9" font-weight="700" fill="rgba(255,79,31, 0.9)" text-anchor="end">Avg ' + avg + '</text>'
-        ) : '') +
-        (activePoints.length > 1 ? (
-          '<!-- Green Line connecting points (pravci) -->' +
-          '<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + linePointsStr + '"/>'
-        ) : '') +
-        dotsSvg +
-      '</svg>' +
-    '</div>' +
+  var nav = range === 'week' ? 'moveWeek' : 'moveMonth';
+  return '<div class="card tr-card">' +
+    '<div class="tr-top"><div class="pf-rg tr-seg"><button class="' + (range === 'week' ? 'on' : '') + '" onclick="setChartRange(\'week\')">Week</button><button class="' + (range === 'month' ? 'on' : '') + '" onclick="setChartRange(\'month\')">Month</button></div>' +
+      '<div class="tr-nav"><button onclick="' + nav + '(-1)" aria-label="Previous ' + range + '">‹</button><div><b>' + calRangeTitle(dates) + '</b><span>' + (isCur ? 'This ' + range : (mode === 'net' ? 'Net kcal' : 'Food kcal')) + '</span></div><button onclick="' + nav + '(1)" aria-label="Next ' + range + '"' + (canNext ? '' : ' disabled') + '>›</button></div></div>' +
+    sum +
+    '<svg class="tr-svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Calories per day">' + sv + '</svg>' +
+    '<div class="tr-key"><span><i class="t-goal-k"></i>Goal ' + nf0(g) + '</span>' + (s.avg != null ? '<span><i class="t-avg-k"></i>Average</span>' : '') + '<span><i class="b-none-k"></i>Not logged</span></div>' +
+    '<div class="tr-note">Averages count finished days with food logged. Today counts once it ends. Tap a bar to open that day.</div>' +
   '</div>';
 }
 
-// WEEKLY / MONTHLY STATS
-/** Builds the statistics cards for the calendar tab:
- * weekly calories (net or food-only) and monthly calories, each with a progress bar
- * toward the target and an over/under indicator.
- */
-function statsHtml(){
-  var mData = S.months[S.cal] || {}, g = S.goals;
-  var td = today(), tDate = new Date(td + 'T12:00:00');
-  
-  // 1. Mjesečne kalorije i limit (s podrškom za odbijanje potrošenih kalorija)
-  var y = +S.cal.slice(0, 4), mo = +S.cal.slice(5, 7);
-  var dim = new Date(y, mo, 0).getDate();
-  var monthTotal = 0, monthBurned = 0;
-  for (var d = 1; d <= dim; d++) {
-    var ds = S.cal + '-' + (d < 10 ? '0' : '') + d;
-    var dayEaten = mData[ds] ? tot(mData[ds]).c : 0;
-    var dayBurned = getBurned(ds);
-    monthBurned += dayBurned;
-    monthTotal += S.includeBurned ? Math.max(0, dayEaten - dayBurned) : dayEaten;
-  }
-  var monthTarget = dim * g.c;
-
-  // 2. Tjedne kalorije (Ponedjeljak – Nedjelja)
-  var dow = (tDate.getDay() + 6) % 7; // 0 = Ponedjeljak
-  var weekStart = new Date(tDate);
-  weekStart.setDate(tDate.getDate() - dow);
-  
-  var weekTotal = 0, weekBurned = 0;
-  for (var wi = 0; wi < 7; wi++) {
-    var wd = new Date(weekStart);
-    wd.setDate(weekStart.getDate() + wi);
-    var wds = wd.toISOString().slice(0, 10);
-    var wm = wds.slice(0, 7);
-    var wData = (S.months[wm] || {})[wds];
-    var dayEaten = wData ? tot(wData).c : 0;
-    var dayBurned = getBurned(wds);
-    weekBurned += dayBurned;
-    weekTotal += S.includeBurned ? Math.max(0, dayEaten - dayBurned) : dayEaten;
-  }
-  var weekTarget = 7 * g.c;
-
-  function sc(label, eaten, target, sublabel){
-    var pc = Math.min(100, target ? (eaten / target * 100) : 0);
-    var diff = target - eaten, over = diff < 0;
-    return '<div class="stat-card">' +
-      '<div class="slabel">' + label + '</div>' +
-      '<div class="sval">' + Math.round(eaten) + '<small> / ' + Math.round(target) + ' kcal</small></div>' +
-      '<div class="starget">' + (over ? '<span style="color:var(--over)">' + Math.round(Math.abs(diff)) + ' over</span>' : '<span>' + Math.round(diff) + ' left</span>') + ' · ' + sublabel + '</div>' +
-      '<div class="sbar"><i style="width:' + pc + '%"></i></div>' +
-    '</div>';
-  }
-
-  var wSub = S.includeBurned && weekBurned > 0 ? ('7-day target · ' + Math.round(weekBurned) + ' burned') : '7-day target';
-  var mSub = S.includeBurned && monthBurned > 0 ? (dim + '-day target · ' + Math.round(monthBurned) + ' burned') : (dim + '-day target');
-  return '<div class="sec">Statistics' + (S.includeBurned ? ' <span style="font-size:11px;font-weight:400;color:var(--mut)">(Net intake)</span>' : ' <span style="font-size:11px;font-weight:400;color:var(--mut)">(Food only)</span>') + '</div>' +
-    '<div class="stats-grid">' +
-      sc(S.includeBurned ? 'This week (Net)' : 'This week', weekTotal, weekTarget, wSub) +
-      sc(S.includeBurned ? 'This month (Net)' : 'This month', monthTotal, monthTarget, mSub) +
-    '</div>';
+/* ---------- Phone Calendar tab ---------- */
+function calTabHtml(){
+  var net = !!S.includeBurned, td = today(), first = new Date(S.cal + '-01T12:00:00');
+  var h = '<div class="cal-head"><h1>Calendar</h1><div class="pf-rg cal-mode"><button class="' + (net ? '' : 'on') + '" onclick="if(S.includeBurned)toggleBurnedCal()">Food</button><button class="' + (net ? 'on' : '') + '" onclick="if(!S.includeBurned)toggleBurnedCal()">Net</button></div></div>' +
+    '<div class="cal-hint">' + (net ? 'Numbers are <b>net</b>: food eaten minus calories burned.' : 'Numbers are calories <b>eaten</b>. Switch to Net to subtract what you burned.') + '</div>';
+  h += '<div class="card cal-card"><div class="nav"><button onclick="moveMonth(-1)" aria-label="Previous month">‹</button><b>' + first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</b><button onclick="moveMonth(1)" aria-label="Next month">›</button></div>' +
+    calGridHtml('pickDay') + calLegendHtml() + calMonthSumHtml() + '</div>';
+  h += calTrendHtml();
+  h += '<div class="cal-dayhead"><div class="sec">' + (S.view === td ? 'Today' : fmtDate(S.view)) + '</div>' + (S.view === td ? '' : '<button onclick="pickDay(today())">Back to today</button>') + '</div>' +
+    summary(S.view) + waterHtml(S.view) + goodDayHtml(S.view);
+  return h;
 }
