@@ -90,7 +90,7 @@ function dkAvgAll(arr, k){ return arr.length ? arr.reduce(function(a, x){ return
 /** Signed difference with a colour: good = green, bad = orange. `goodUp` says which way is good (null = neutral). */
 function dkDelta(v, unit, goodUp){
   if (v == null || !isFinite(v)) return '<span class="dk-mut">—</span>';
-  var rv = Math.round(v), col = rv === 0 || goodUp == null ? 'var(--mut)' : (rv > 0) === goodUp ? 'var(--acc)' : '#ff9f0a';
+  var rv = Math.round(v), col = rv === 0 || goodUp == null ? 'var(--mut)' : (rv > 0) === goodUp ? 'var(--acc)' : 'var(--warn)';
   return '<span style="color:' + col + ';font-weight:700">' + (rv > 0 ? '+' : rv < 0 ? '−' : '±') + nf(Math.abs(rv)) + (unit || '') + '</span>';
 }
 function dkShort(ds){ return new Date(ds + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
@@ -117,7 +117,7 @@ function renderDesk(){
       '<div class="dk-goal">Daily goal <b>' + nf(g.c) + ' kcal</b> · P ' + g.p + 'g · C ' + g.cb + 'g · F ' + g.f + 'g' + syncMark('goals') + '<button onclick="openGoals()">Edit</button></div>' +
       '<button class="dk-btn" onclick="setView(\'mobile\')" title="Show the phone layout with tabs">Phone layout</button>' +
       '<button class="dk-btn pri" onclick="openSheet()" title="Shortcut: N">+ Add meal</button>' +
-      '<button class="dk-av" onclick="openProfile()" title="Profile" style="box-shadow:0 0 0 2px #000,0 0 0 3.5px ' + (p.color || '#30d158') + '">' + avatarInner(p, 15) + '</button>' +
+      '<button class="dk-av" onclick="openProfile()" title="Profile" style="box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px ' + pfAcc(p) + '">' + avatarInner(p, 15) + '</button>' +
     '</div></header>';
 
   h += '<div class="dk-grid">';
@@ -154,14 +154,14 @@ function deskKpis(){
   var streak = dkStreak();
   return '<div class="dk-kpis">' +
     dkKpi('Avg intake · 7 days', a7 == null ? '—' : nf(a7) + '<small> kcal</small>', a7 == null ? 'no food logged' : dkDelta(Math.round(a7) - g.c, ' vs goal', false) + ' · ' + dkDelta(b7 == null ? null : a7 - b7, ' vs last wk', null)) +
-    dkKpi('Avg protein · 7 days', pr7 == null ? '—' : Math.round(pr7) + '<small> g</small>', l7.length ? 'goal hit on <b style="color:#fff">' + pHit + ' of ' + l7.length + '</b> days' : '&nbsp;') +
+    dkKpi('Avg protein · 7 days', pr7 == null ? '—' : Math.round(pr7) + '<small> g</small>', l7.length ? 'goal hit on <b style="color:var(--fg)">' + pHit + ' of ' + l7.length + '</b> days' : '&nbsp;') +
     dkKpi('On target · 30 days', l30.length ? onT + '<small> / ' + l30.length + ' days</small>' : '—', 'within ±10% of ' + nf(g.c) + ' kcal') +
     dkKpi('Logging streak', streak + '<small> day' + (streak === 1 ? '' : 's') + '</small>', l30.length + ' of last 30 days logged') +
     dkKpi('Weight trend', last ? pfFmt(last.t) + '<small> kg</small>' : '—', rate == null ? (last ? 'need more weigh-ins for a rate' : 'log weight in your profile') : dkDeltaKg(rate) + ' per week') +
     dkKpi('Maintenance (TDEE)', ad && ad.v ? nf(ad.v) + '<small> kcal</small>' : tdee ? nf(tdee) + '<small> kcal</small>' : '—', ad && ad.v ? 'adaptive · from your logs' : tdee ? 'formula estimate' : 'add weight in profile') +
   '</div>';
 }
-function dkDeltaKg(v){ var wantDown = (S.profile && S.profile.goal) === 'cut'; var col = Math.abs(v) < 0.05 ? 'var(--mut)' : (v < 0) === wantDown ? 'var(--acc)' : '#ff9f0a'; return '<span style="color:' + col + ';font-weight:700">' + pfSigned(v, ' kg') + '</span>'; }
+function dkDeltaKg(v){ var wantDown = (S.profile && S.profile.goal) === 'cut'; var col = Math.abs(v) < 0.05 ? 'var(--mut)' : (v < 0) === wantDown ? 'var(--acc)' : 'var(--warn)'; return '<span style="color:' + col + ';font-weight:700">' + pfSigned(v, ' kg') + '</span>'; }
 
 /* ---------- Calorie chart (bars + 7-day average + goal) ---------- */
 function deskCalChart(){
@@ -172,26 +172,26 @@ function deskCalChart(){
   var cw = (W - L - R) / n, bw = Math.max(2, Math.min(28, cw * 0.66));
   function Y(v){ return T + (H - T - B) * (1 - v / mx); }
   var s = '';
-  for (var v = 0; v <= mx; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(255,255,255,' + (v ? 0.06 : 0.14) + ')"/><text x="' + (L - 6) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="10" fill="#8e8e93" text-anchor="end">' + nf(v) + '</text>';
+  for (var v = 0; v <= mx; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(20,20,20,' + (v ? 0.06 : 0.14) + ')"/><text x="' + (L - 6) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="10" fill="var(--mut)" text-anchor="end">' + nf(v) + '</text>';
   var avgPts = [];
   days.forEach(function(x, i){
     var cx = L + i * cw + cw / 2, isT = x.d === td, sel = x.d === S.view;
-    var col = !x.n ? 'rgba(255,255,255,0.08)' : x.c > g * 1.1 ? '#ff9f0a' : x.c < g * 0.9 ? 'color-mix(in srgb,var(--acc) 55%,transparent)' : 'var(--acc)';
+    var col = !x.n ? 'rgba(20,20,20,0.08)' : x.c > g * 1.1 ? 'var(--warn)' : x.c < g * 0.9 ? 'color-mix(in srgb,var(--acc) 55%,transparent)' : 'var(--acc)';
     var y = x.n ? Y(x.c) : Y(0) - 3, hgt = Math.max(3, Y(0) - y);
     var tip = dkShort(x.d) + (isT ? ' (today, so far)' : '') + '\n' + (x.n ? nf(x.c) + ' kcal eaten · ' + nf(x.b) + ' burned · net ' + nf(x.c - x.b) + '\nP ' + r(x.p) + ' g · C ' + r(x.cb) + ' g · F ' + r(x.f) + ' g · ' + x.n + ' item' + (x.n === 1 ? '' : 's') : 'nothing logged');
     s += '<g class="dk-bar" onclick="deskPick(\'' + x.d + '\')"><title>' + esc(tip) + '</title><rect x="' + (L + i * cw).toFixed(1) + '" y="' + T + '" width="' + cw.toFixed(1) + '" height="' + (H - T - B) + '" fill="transparent"/>' +
-      '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hgt.toFixed(1) + '" rx="' + Math.min(4, bw / 2).toFixed(1) + '" fill="' + col + '"' + (isT ? ' opacity="0.55"' : '') + (sel ? ' stroke="#fff" stroke-width="2"' : '') + '/></g>';
+      '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hgt.toFixed(1) + '" rx="' + Math.min(4, bw / 2).toFixed(1) + '" fill="' + col + '"' + (isT ? ' opacity="0.55"' : '') + (sel ? ' stroke="var(--fg)" stroke-width="2"' : '') + '/></g>';
     // rolling 7-day average of logged, finished days
     if (!isT) { var win = days.slice(Math.max(0, i - 6), i + 1), a = dkAvg(win, 'c'); if (a != null) avgPts.push((cx).toFixed(1) + ',' + Y(a).toFixed(1)); }
     var lab = n <= 14 || (n <= 31 && (n - 1 - i) % 5 === 0) || (n > 31 && /-(01|15)$/.test(x.d));
-    if (lab) s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 10) + '" font-size="10" fill="' + (isT ? 'var(--acc)' : '#8e8e93') + '" font-weight="' + (isT ? 700 : 500) + '" text-anchor="middle">' + (n <= 14 ? new Date(x.d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) + ' ' + (+x.d.slice(8)) : new Date(x.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</text>';
+    if (lab) s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 10) + '" font-size="10" fill="' + (isT ? 'var(--acc)' : 'var(--mut)') + '" font-weight="' + (isT ? 700 : 500) + '" text-anchor="middle">' + (n <= 14 ? new Date(x.d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) + ' ' + (+x.d.slice(8)) : new Date(x.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</text>';
   });
   s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g).toFixed(1) + '" y2="' + Y(g).toFixed(1) + '" stroke="var(--acc)" stroke-dasharray="5 5" stroke-width="1.5" opacity="0.85" pointer-events="none"/>';
-  if (avgPts.length > 1) s += '<polyline points="' + avgPts.join(' ') + '" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.85" pointer-events="none"/>';
+  if (avgPts.length > 1) s += '<polyline points="' + avgPts.join(' ') + '" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.85" pointer-events="none"/>';
   var fin = days.filter(function(x){ return x.d !== td; }), avg = dkAvg(fin, 'c'), l = dkLogged(fin).length;
   var seg = '<div class="pf-rg">' + [14, 30, 90].map(function(k){ return '<button class="' + (k === n ? 'on' : '') + '" onclick="deskRange(' + k + ')">' + k + ' days</button>'; }).join('') + '</div>';
-  var head = '<div class="dk-legend"><span><i style="background:var(--acc)"></i>On target (±10%)</span><span><i style="background:color-mix(in srgb,var(--acc) 55%,transparent)"></i>Under</span><span><i style="background:#ff9f0a"></i>Over</span><span><i style="background:#fff;height:2px"></i>7-day average</span><span><i style="background:transparent;border-top:1.5px dashed var(--acc);height:0"></i>Goal ' + nf(g) + '</span>' +
-    '<span class="dk-mut" style="margin-left:auto">Avg <b style="color:#fff">' + (avg == null ? '—' : nf(avg)) + '</b> kcal on ' + l + ' logged days · click a bar to open that day</span></div>';
+  var head = '<div class="dk-legend"><span><i style="background:var(--acc)"></i>On target (±10%)</span><span><i style="background:color-mix(in srgb,var(--acc) 55%,transparent)"></i>Under</span><span><i style="background:var(--warn)"></i>Over</span><span><i style="background:var(--fg);height:2px"></i>7-day average</span><span><i style="background:transparent;border-top:1.5px dashed var(--acc);height:0"></i>Goal ' + nf(g) + '</span>' +
+    '<span class="dk-mut" style="margin-left:auto">Avg <b style="color:var(--fg)">' + (avg == null ? '—' : nf(avg)) + '</b> kcal on ' + l + ' logged days · click a bar to open that day</span></div>';
   return dkCard('Calories eaten', seg, head + '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="display:block">' + s + '</svg>');
 }
 
@@ -256,11 +256,11 @@ function deskWeekday(){
   av.forEach(function(v, i){
     var cx = L + i * cw + cw / 2;
     if (v != null) {
-      var col = v > g * 1.1 ? '#ff9f0a' : v < g * 0.9 ? 'color-mix(in srgb,var(--acc) 55%,transparent)' : 'var(--acc)';
+      var col = v > g * 1.1 ? 'var(--warn)' : v < g * 0.9 ? 'color-mix(in srgb,var(--acc) 55%,transparent)' : 'var(--acc)';
       s += '<g><title>' + names[i] + ': ' + nf(v) + ' kcal avg over ' + cnt[i] + ' days</title><rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + Y(v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (Y(0) - Y(v)).toFixed(1) + '" rx="5" fill="' + col + '"/>' +
-        '<text x="' + cx.toFixed(1) + '" y="' + (Y(v) - 5).toFixed(1) + '" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">' + nf(v) + '</text></g>';
+        '<text x="' + cx.toFixed(1) + '" y="' + (Y(v) - 5).toFixed(1) + '" font-size="10" font-weight="700" fill="var(--fg)" text-anchor="middle">' + nf(v) + '</text></g>';
     }
-    s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" font-size="11" fill="' + (i >= 5 ? '#fff' : '#8e8e93') + '" font-weight="600" text-anchor="middle">' + names[i] + '</text>';
+    s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" font-size="11" fill="' + (i >= 5 ? 'var(--fg)' : 'var(--mut)') + '" font-weight="600" text-anchor="middle">' + names[i] + '</text>';
   });
   s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g).toFixed(1) + '" y2="' + Y(g).toFixed(1) + '" stroke="var(--acc)" stroke-dasharray="5 5" opacity="0.8"/>';
   var we = (sum[5] + sum[6]) / ((cnt[5] + cnt[6]) || 1), wd = sum.slice(0,5).reduce(function(a,b){return a+b},0) / (cnt.slice(0,5).reduce(function(a,b){return a+b},0) || 1);
@@ -281,7 +281,7 @@ function deskTopFoods(){
   var body = '<table class="dk-tbl dk-foods"><thead><tr><th>Food</th><th>Times</th><th>Avg kcal</th><th>Protein / 100 kcal</th><th>Share of kcal</th></tr></thead><tbody>' +
     list.map(function(x){
       var sh = total ? x.c / total * 100 : 0, dens = x.c ? x.p / x.c * 100 : 0;
-      return '<tr><td title="' + qa(x.n) + '">' + esc(x.n) + '</td><td>' + x.cnt + '×</td><td>' + nf(x.c / x.cnt) + '</td><td style="color:' + (dens >= 8 ? 'var(--acc)' : dens < 3 ? '#ff9f0a' : '#fff') + '">' + (Math.round(dens * 10) / 10) + ' g</td>' +
+      return '<tr><td title="' + qa(x.n) + '">' + esc(x.n) + '</td><td>' + x.cnt + '×</td><td>' + nf(x.c / x.cnt) + '</td><td style="color:' + (dens >= 8 ? 'var(--acc)' : dens < 3 ? 'var(--warn)' : 'var(--fg)') + '">' + (Math.round(dens * 10) / 10) + ' g</td>' +
         '<td><div class="dk-share"><i style="width:' + sh.toFixed(1) + '%"></i></div><span class="dk-mut">' + Math.round(sh) + '%</span></td></tr>';
     }).join('') + '</tbody></table><div class="dk-foot">Sorted by total calories. Green = protein-dense (8 g+ per 100 kcal).</div>';
   return dkCard('Top foods', '<span class="dk-mut">last 30 days</span>', body);
@@ -331,7 +331,7 @@ function deskCalendar(){
     if (x.n) {
       logged++; sum += x.c; if (x.c >= g * 0.9 && x.c <= g * 1.1) onT++;
       var over = x.c > g * 1.1;
-      st = ' style="background:' + (over ? 'rgba(255,159,10,0.55)' : 'color-mix(in srgb,var(--acc) ' + Math.round(22 + 50 * Math.min(1, x.c / g)) + '%,transparent)') + '"';
+      st = ' style="background:' + (over ? 'rgba(255,79,31,0.55)' : 'color-mix(in srgb,var(--acc) ' + Math.round(22 + 50 * Math.min(1, x.c / g)) + '%,transparent)') + '"';
     }
     var gl = S.gymLog && S.gymLog[ds];
     h += '<button class="' + (ds === td ? 'td ' : '') + (ds === S.view ? 'sel ' : '') + (gl ? 'gl ' : '') + (isGoodDay(ds) ? 'gd' : '') + '"' + st + ' onclick="deskPick(\'' + ds + '\')" title="' + (x.n ? nf(x.c) + ' kcal' : 'nothing logged') + (gl ? ' · workout logged' : '') + '">' + d + '</button>';
@@ -343,13 +343,13 @@ function deskCalendar(){
     '<div><div class="dk-k">Target</div><b>' + onT + '/' + logged + '</b></div>' +
     '<div><div class="dk-k">Burned</div><b>' + nf(burn) + '</b></div>' +
     '<div><div class="dk-k">Gym</div><b>' + gymN + '</b></div></div>' +
-    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,159,10,0.55)"></i>Over by 10%+</span><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div>';
+    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,79,31,0.55)"></i>Over by 10%+</span><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div>';
   return '<div class="card dk-card" style="margin-top:4px">' + nav + h + stats + '</div>';
 }
 
 /* ---------- Weight ---------- */
 function deskWeight(){
-  var p = S.profile || PF_DEFAULT, acc = p.color || '#30d158', tr = pfTrend(pfEntries()), last = tr[tr.length - 1];
+  var p = S.profile || PF_DEFAULT, acc = pfAcc(p), tr = pfTrend(pfEntries()), last = tr[tr.length - 1];
   if (!last) return dkCard('Weight', '<button class="dk-btn" onclick="openProfile()">Log weight</button>', '<div class="empty">No weigh-ins yet.</div>');
   var end = today(), pts = tr.filter(function(e){ return pfDays(e.d, end) <= 90; });
   if (!pts.length) pts = tr.slice(-10);
@@ -359,17 +359,17 @@ function deskWeight(){
   mn = Math.floor(mn - 0.3); mx = Math.ceil(mx + 0.3);
   function X(d){ return L + pfDays(startD, d) / span * (W - L - R); } function Y(v){ return T + (mx - v) / (mx - mn) * (H - T - B); }
   var s = '';
-  for (var i = 0; i <= 3; i++) { var v = mn + (mx - mn) * i / 3; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(255,255,255,0.06)"/><text x="' + (L - 5) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="9" fill="#8e8e93" text-anchor="end">' + v.toFixed(1) + '</text>'; }
+  for (var i = 0; i <= 3; i++) { var v = mn + (mx - mn) * i / 3; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(20,20,20,0.06)"/><text x="' + (L - 5) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="9" fill="var(--mut)" text-anchor="end">' + v.toFixed(1) + '</text>'; }
   if (p.target && p.target >= mn && p.target <= mx) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p.target).toFixed(1) + '" y2="' + Y(p.target).toFixed(1) + '" stroke="' + acc + '" stroke-dasharray="4 4" opacity="0.7"/>';
-  s += pts.map(function(e){ return '<circle cx="' + X(e.d).toFixed(1) + '" cy="' + Y(e.w).toFixed(1) + '" r="2.6" fill="rgba(255,255,255,0.45)"><title>' + dkShort(e.d) + ': ' + pfFmt(e.w) + ' kg (trend ' + pfFmt(e.t) + ')</title></circle>'; }).join('');
+  s += pts.map(function(e){ return '<circle cx="' + X(e.d).toFixed(1) + '" cy="' + Y(e.w).toFixed(1) + '" r="2.6" fill="rgba(20,20,20,0.45)"><title>' + dkShort(e.d) + ': ' + pfFmt(e.w) + ' kg (trend ' + pfFmt(e.t) + ')</title></circle>'; }).join('');
   s += '<path d="' + pts.map(function(e, i){ return (i ? 'L' : 'M') + X(e.d).toFixed(1) + ' ' + Y(e.t).toFixed(1); }).join(' ') + '" fill="none" stroke="' + acc + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-  s += [startD, end].map(function(d, i){ return '<text x="' + X(d).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" fill="#8e8e93" text-anchor="' + (i ? 'end' : 'start') + '">' + new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</text>'; }).join('');
+  s += [startD, end].map(function(d, i){ return '<text x="' + X(d).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" fill="var(--mut)" text-anchor="' + (i ? 'end' : 'start') + '">' + new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</text>'; }).join('');
   var a7 = pfAgo(tr, 7), a30 = pfAgo(tr, 30), rate = pfRate(tr, 28);
   var eta = '';
   if (p.target) {
     var left = p.target - last.t;
     if (Math.abs(left) < 0.2) eta = '🎉 Target reached';
-    else if (rate && (left < 0) === (rate < 0) && Math.abs(rate) > 0.02) { var wks = Math.abs(left / rate); eta = '🎯 ' + pfFmt(p.target) + ' kg around <b style="color:#fff">' + new Date(pfAddDays(today(), Math.round(wks * 7)) + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</b> (' + pfSigned(left, ' kg') + ')'; }
+    else if (rate && (left < 0) === (rate < 0) && Math.abs(rate) > 0.02) { var wks = Math.abs(left / rate); eta = '🎯 ' + pfFmt(p.target) + ' kg around <b style="color:var(--fg)">' + new Date(pfAddDays(today(), Math.round(wks * 7)) + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</b> (' + pfSigned(left, ' kg') + ')'; }
     else eta = '🎯 ' + pfFmt(p.target) + ' kg · ' + pfSigned(left, ' kg') + ' to go';
   }
   var body = '<div class="dk-mini" style="margin:0 0 10px">' +
@@ -391,7 +391,7 @@ function deskGym(){
     var hist = gymSeries(k, w0, 8), spark = '';
     if (hist.length > 1) {
       var mn = Math.min.apply(null, hist), mx = Math.max.apply(null, hist), rg = mx - mn || 1;
-      spark = '<svg viewBox="0 0 60 20" width="60" height="20"><polyline points="' + hist.map(function(v, i){ return (i / (hist.length - 1) * 58 + 1).toFixed(1) + ',' + (18 - (v - mn) / rg * 16).toFixed(1); }).join(' ') + '" fill="none" stroke="' + (ch > 0 ? 'var(--acc)' : '#8e8e93') + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+      spark = '<svg viewBox="0 0 60 20" width="60" height="20"><polyline points="' + hist.map(function(v, i){ return (i / (hist.length - 1) * 58 + 1).toFixed(1) + ',' + (18 - (v - mn) / rg * 16).toFixed(1); }).join(' ') + '" fill="none" stroke="' + (ch > 0 ? 'var(--acc)' : 'var(--mut)') + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
     }
     var stp = ro ? gymHandleHtml(i) : syncMark('gym:' + k) + (w0 === 0 ? '<button onclick="event.stopPropagation();adjW(\'' + k + '\',' + (e[2] || 0) + ',2.5)" style="width:auto;padding:0 8px;border-radius:8px;font-size:12px">BW</button>' :
       '<button onclick="event.stopPropagation();adjW(\'' + k + '\',' + (e[2] || 0) + ',-2.5)">−</button><div class="w">' + w + '<small>kg</small></div><button onclick="event.stopPropagation();adjW(\'' + k + '\',' + (e[2] || 0) + ',2.5)">+</button>');
@@ -401,7 +401,7 @@ function deskGym(){
   });
   var head = '<div class="dk-mini" style="margin:0 0 10px">' +
     '<div><div class="dk-k">Today</div><b style="color:' + (sched ? 'var(--acc)' : 'var(--mut)') + '">' + (sched ? 'Workout' : 'Rest') + '</b></div>' +
-    '<div><div class="dk-k">This week</div><b style="color:#0a84ff">' + gymWeekCount() + ' logged</b></div>' +
+    '<div><div class="dk-k">This week</div><b style="color:var(--gl)">' + gymWeekCount() + ' logged</b></div>' +
     '<div><div class="dk-k" title="Exercises with a heavier weight than 4 weeks ago">Improved</div><b>' + up + '/' + total + '</b></div>' +
     '<div><div class="dk-k" title="Estimated per workout from your sets and body weight">Burn</div><b>~' + gymEstimateKcal() + '</b></div></div>' +
     gymLogHtml() +

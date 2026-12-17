@@ -1,6 +1,6 @@
 // TAB NAVIGATION
 /** Syncs the tab bar UI (active state + pill position) to match S.tab. */
-function syncTabs(){$('tb-today').className=S.tab==='today'?'on':'';$('tb-cal').className=S.tab==='cal'?'on':'';$('tb-gym').className=S.tab==='gym'?'on':'';$('pill').style.transform=S.tab==='today'?'none':S.tab==='cal'?'translateX(112px)':'translateX(224px)'}
+function syncTabs(){$('tb-today').className=S.tab==='today'?'on':'';$('tb-cal').className=S.tab==='cal'?'on':'';$('tb-gym').className=S.tab==='gym'?'on':'';var b=$('tb-'+S.tab);$('pill').style.transform=b?'translateX('+(b.offsetLeft-4)+'px)':'none'}
 
 /** Switches the active tab. Loads the calendar month if switching to Calendar.
  * Triggers a re-render with a cross-fade animation on the app container.
@@ -118,7 +118,7 @@ function scanHtml(){
   h+='<label>Extra info (optional)</label><textarea id="st" rows="3" placeholder="e.g. 200 g cooked rice, chicken fried in 1 tbsp oil" oninput="S.scan.txt=this.value">'+esc(c.txt)+'</textarea>';
   if(c.busy)h+='<button class="btn" disabled style="opacity:.6">Analysing…</button><button class="btn g2" onclick="stopScan()">Stop</button>';
   else h+='<button class="btn" onclick="runScan()">'+(c.res?'Scan again':'Scan')+'</button>';
-  if(c.err)h+='<div class="foot" style="color:#ff453a;font-size:14px">'+esc(c.err)+'</div>';
+  if(c.err)h+='<div class="foot" style="color:var(--over);font-size:14px">'+esc(c.err)+'</div>';
   if(c.res){
     var x=c.res;
     h+='<div class="rs fx"><label style="margin-top:0">Name</label><input type="text" id="rn" value="'+qa(x.n)+'">'+
