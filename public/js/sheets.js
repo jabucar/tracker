@@ -24,7 +24,10 @@ async function delEntry(date,i){var l=dayList(date).slice();l.splice(i,1);await 
 
 // BOTTOM SHEET — MEAL ENTRY
 /** Opens the "Add meal" bottom sheet in quick-add mode. */
-function openSheet(){S.sheet={mode:'quick'};drawSheet()}
+function openSheet(cat){S.sheet={mode:'quick',cat:/^[blds]$/.test(cat)?cat:guessCat()};drawSheet()}
+/** Picks the meal category in the add sheet without redrawing it (keeps typed values). */
+function setCat(k){if(!S.sheet)return;S.sheet.cat=k;document.querySelectorAll('.cat-pick button').forEach(function(b){b.classList.toggle('on',b.dataset.k===k)})}
+function catPickHtml(){var k=S.sheet.cat||guessCat();return '<div class="cat-pick" role="group" aria-label="Meal">'+MEAL_CATS.map(function(c){return '<button data-k="'+c[0]+'" class="'+(c[0]===k?'on':'')+'" onclick="setCat(\''+c[0]+'\')"><img src="/img/meals/'+c[2]+'.jpg" alt="">'+c[1]+'</button>'}).join('')+'</div>'}
 
 /** Closes the bottom sheet with a fade-out animation, then clears the modal DOM. */
 function closeSheet(){bcStop();S.sheet=null;var o=document.querySelector('.ov');if(o){o.classList.add('out');setTimeout(function(){if(!S.sheet)$('modal').innerHTML=''},270)}}
@@ -51,7 +54,7 @@ function formHtml(saveOnly){
  * Handles dynamic re-render when the sheet is already open (avoids remounting).
  */
 function drawSheet(){
-  var m=S.sheet.mode,h='<div class="seg">'+
+  var m=S.sheet.mode,h=(m==='new'?'':catPickHtml())+'<div class="seg">'+
    '<button class="'+(m==='quick'?'on':'')+'" onclick="setMode(\'quick\')">Quick add</button>'+
    '<button class="'+(m==='scan'?'on':'')+'" onclick="setMode(\'scan\')">AI scan</button>'+
    '<button class="'+(m==='barcode'?'on':'')+'" onclick="setMode(\'barcode\')">Barcode</button>'+
@@ -90,10 +93,10 @@ async function submitForm(saveOnly){
   var e=readForm();if(!e)return;
   if(saveOnly||($('fs')&&$('fs').checked)){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
   if(saveOnly){setMode('meals');return}
-  var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();render();
+  var d=today(),ne=withCat(Object.assign({},e,{id:uid()}));await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();render();
 }
 /** Adds a saved meal (by index) to today's log, then closes the sheet and re-renders. */
-async function useMeal(i){var e=Object.assign({},S.meals[i],{id:uid()}),d=today();await setDay(d,dayList(d).concat([e]),'e:'+e.id);closeSheet();render()}
+async function useMeal(i){var e=withCat(Object.assign({},S.meals[i],{id:uid()})),d=today();await setDay(d,dayList(d).concat([e]),'e:'+e.id);closeSheet();render()}
 
 /** Deletes a saved meal from "My meals", saves, and redraws the sheet. */
 async function delMeal(i){S.meals.splice(i,1);await save('meals',{list:S.meals});drawSheet()}
@@ -203,7 +206,7 @@ async function useScan(mode){
   var x=S.scan.res;if(!x)return;var t=scanTot();if(!t.c&&!t.p&&!t.cb&&!t.f)return;
   var e={id:uid(),n:scanName(),c:t.c,p:t.p,cb:t.cb,f:t.f};
   if(mode>=1){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
-  if(mode<=1){var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();resetScan();render()}
+  if(mode<=1){var d=today(),ne=withCat(Object.assign({},e,{id:uid()}));await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);closeSheet();resetScan();render()}
   else{resetScan();setMode('meals')}
 }
 /** Clears the scan state (revokes object URL, resets all scan fields). */

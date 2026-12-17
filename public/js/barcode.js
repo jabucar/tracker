@@ -185,6 +185,6 @@ async function bcUse(mode){
   var b=S.bc,p=b.prod;if(!p)return;var g=num(b.grams);if(!g){$('bcg').focus();return}
   var t=bcCalc(p,g),e={id:uid(),n:(p.name+' ('+g+' g)').slice(0,70),c:t.c,p:t.p,cb:t.cb,f:t.f};if(t.fi)e.fi=t.fi;
   if(mode===1){S.meals.push(e);await save('meals',{list:S.meals},'meal:'+e.id)}
-  var d=today(),ne=Object.assign({},e,{id:uid()});await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);
+  var d=today(),ne=withCat(Object.assign({},e,{id:uid()}));await setDay(d,dayList(d).concat([ne]),'e:'+ne.id);
   b.prod=null;b.grams='';b.manual='';closeSheet();render();
 }
