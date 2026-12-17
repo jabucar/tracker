@@ -341,7 +341,7 @@ function gymChangeHtml(ch) {
 
 /** Saves weights, history, plan and log together (one storage key). */
 function saveGym(mark) {
-  return save('gym', { w: S.gym, h: S.gymHistory, plan: GYM, log: S.gymLog || {} }, mark);
+  return save('gym', { w: S.gym, h: S.gymHistory, plan: GYM, log: S.gymLog || {}, x: S.extraBurn || {} }, mark);
 }
 var gymSaveT = null;
 /** Saves after typing pauses (name / reps fields). */
@@ -502,8 +502,8 @@ function gymWeekCount() { var mon = getWeekMonday(today()), n = 0; for (var i = 
 function gymLogHtml() {
   var td = today(), sched = isScheduledWorkout(td), lg = S.gymLog && S.gymLog[td], wk = gymWeekCount();
   var day = '<div class="glog-day' + (sched ? ' on' : '') + '"><b>' + (sched ? 'Workout day' : 'Rest day') + '</b><span>' +
-    (lg ? 'Logged at ' + gymTime(lg.t) + ' · ~' + FBEOD_CAL + ' kcal added to Burned' :
-      sched ? 'Log it when you\'re done (~' + FBEOD_CAL + ' kcal)' : 'Next workout tomorrow. Went anyway? You can still log it.') + '</span></div>';
+    (lg ? 'Logged at ' + gymTime(lg.t) + ' · ~' + getGymBurnForDate(td) + ' kcal added to Burned' :
+      sched ? 'Log it when you\'re done (~' + gymEstimateKcal() + ' kcal)' : 'Next workout tomorrow. Went anyway? You can still log it.') + '</span></div>';
   var btn = lg ?
     '<div class="glog-done"><span class="glog-ck">' + GLOG_CHECK + '</span>Workout logged' + syncMark('gymlog') + '</div><button class="glog-undo" onclick="gymUnlog()">Undo</button>' :
     '<button class="glog-btn' + (sched ? '' : ' rest') + '" onclick="gymLogToday(this)"><span class="glog-fill"></span><span class="glog-lbl">' + GLOG_ICON + 'Log workout</span></button>';
@@ -517,7 +517,7 @@ function gymLogToday(btn) {
   var td = today();
   if (!S.gymLog) S.gymLog = {};
   if (S.gymLog[td] || (btn && btn.classList.contains('go'))) return;
-  S.gymLog[td] = { t: Date.now() };
+  S.gymLog[td] = { t: Date.now(), kcal: gymEstimateKcal() };
   saveGym('gymlog');
   if (navigator.vibrate) navigator.vibrate([18, 60, 30]);
   if (!btn) { render(); return; }

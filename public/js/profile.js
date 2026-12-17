@@ -17,7 +17,7 @@
  *   - Smoothed trend weight (exponential moving average) so daily water swings don't mislead
  *   - Chart with 1M / 3M / 6M / 1Y / All ranges, goal line, tap a point for details
  *   - Goal progress bar + ETA from the real trend rate (linear regression, last 28 days)
- *   - BMI, BMR (Mifflin-St Jeor), estimated TDEE, and ADAPTIVE TDEE
+ *   - BMI, BMR (Henry/Oxford under 18, Mifflin-St Jeor 18+), estimated TDEE, and ADAPTIVE TDEE
  *     (average logged food − energy implied by trend change, needs ≥7 logged food days)
  *   - Calorie plan: cut / maintain / bulk + rate → recommended kcal & macros,
  *     one tap applies them to the daily goals used on Today and Calendar
@@ -92,7 +92,15 @@ function pfAgo(tr, daysAgo){
   tr.forEach(function(e){ if (pfDays(e.d, end) >= daysAgo) best = e; });
   return best;
 }
-function pfBmr(p, w){ return Math.round(10*w + 6.25*(p.height||178) - 5*(p.age||17) + (p.sex === 'f' ? -161 : 5)); }
+/** BMR (kcal/day). Under 18: Henry (Oxford) equation for ages 10–18, which allows for growth.
+ * 18+: Mifflin-St Jeor (validated for adults). */
+function pfBmr(p, w){
+  var h = p.height || 178, age = p.age || 17, f = p.sex === 'f';
+  if (age < 18) return Math.round(f ? 9.39*w + 248.6*h/100 + 461.3 : 15.56*w + 265.3*h/100 + 298.8);
+  return Math.round(10*w + 6.25*h - 5*age + (f ? -161 : 5));
+}
+/** Safe weekly rates. Under 18 the body is still growing, so cutting or bulking stays at 0.5 kg/week max. */
+function pfRates(p){ return (p.age || 17) < 18 ? [0.25, 0.5] : [0.25, 0.5, 0.75]; }
 /** Adaptive TDEE: avg logged intake − (trend change × 7700 kcal/kg) / days, over last 28 days. */
 function pfAdaptive(tr){
   if (tr.length < 2) return null;
@@ -222,7 +230,7 @@ function renderProfile(animate){
   var adTxt = ad && ad.v ? '<b>' + ad.v + '</b>' : '—', adSub = ad && ad.v ? 'from ' + ad.days + ' food days · avg ' + ad.intake + ' in' : ad && ad.need ? 'log food ' + ad.need + ' more days' : 'need 7+ days of weigh-ins';
   h += '<div class="pf-grid">' +
     pfStat('BMI', bmi ? pfFmt(bmi) : '—', bc ? bc[0] : 'add height', bc ? bc[1] : null) +
-    pfStat('BMR', bmr ? bmr : '—', 'kcal at rest') +
+    pfStat('BMR', bmr ? bmr : '—', (p.age || 17) < 18 ? 'kcal at rest · teen formula' : 'kcal at rest') +
     pfStat('TDEE (formula)', tdee ? tdee : '—', 'kcal / day') +
     pfStat('TDEE (adaptive)', adTxt, adSub, ad && ad.v ? acc : null) +
     pfStat('Lowest', es.length ? pfFmt(Math.min.apply(null, es.map(function(e){return e.w}))) + ' kg' : '—', '') +
@@ -230,15 +238,19 @@ function renderProfile(animate){
   '</div>';
 
   // CALORIE PLAN
-  var rates = [0.25, 0.5, 0.75];
-  var delta = p.goal === 'cut' ? -Math.round(p.rate * 7700 / 7) : p.goal === 'bulk' ? Math.round(p.rate * 7700 / 7) : 0;
+  var rates = pfRates(p), rateU = Math.min(p.rate || 0.25, rates[rates.length-1]);
+  var delta = p.goal === 'cut' ? -Math.round(rateU * 7700 / 7) : p.goal === 'bulk' ? Math.round(rateU * 7700 / 7) : 0;
   var rec = useT ? Math.round((useT + delta) / 10) * 10 : null;
+  // Never recommend eating below BMR × 1.2 (resting needs + a little daily movement)
+  var floor = bmr ? Math.round(bmr * 1.2 / 10) * 10 : 0, floored = rec && floor && rec < floor;
+  if (floored) rec = floor;
   var bw = trendW || 70, rp = Math.round(bw * (p.goal === 'cut' ? 2.2 : 2.0)), rf = Math.round(bw * 0.8), rcb = rec ? Math.max(0, Math.round((rec - rp*4 - rf*9) / 4)) : null;
   h += '<div class="pf-sec">Calorie plan</div>' + pfCard(
     '<div class="seg">' + ['cut','maintain','bulk'].map(function(k){ return '<button class="' + (p.goal === k ? 'on' : '') + '" onclick="pfSet(\'goal\',\'' + k + '\')">' + ({cut:'Cut',maintain:'Maintain',bulk:'Lean bulk'})[k] + '</button>'; }).join('') + '</div>' +
-    (p.goal !== 'maintain' ? '<div class="pf-row-wrap" style="margin-bottom:14px">' + rates.map(function(x){ return '<button class="pf-mini' + (p.rate === x ? ' on' : '') + '" style="' + (p.rate === x ? 'background:' + hexA(acc,0.2) + ';color:' + acc + ';border-color:' + acc : '') + '" onclick="pfSet(\'rate\',' + x + ')">' + (p.goal === 'cut' ? '−' : '+') + x + ' kg/wk</button>'; }).join('') + '</div>' : '') +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="pf-k">Recommended</div><div class="pf-big" style="color:' + acc + '">' + (rec || '—') + '<small> kcal</small></div><div class="pf-s">Based on ' + (ad && ad.v ? 'adaptive' : 'formula') + ' TDEE ' + (useT || '—') + (delta ? ' ' + (delta > 0 ? '+' : '−') + ' ' + Math.abs(delta) : '') + '</div></div>' +
+    (p.goal !== 'maintain' ? '<div class="pf-row-wrap" style="margin-bottom:14px">' + rates.map(function(x){ return '<button class="pf-mini' + (rateU === x ? ' on' : '') + '" style="' + (rateU === x ? 'background:' + hexA(acc,0.2) + ';color:' + acc + ';border-color:' + acc : '') + '" onclick="pfSet(\'rate\',' + x + ')">' + (p.goal === 'cut' ? '−' : '+') + x + ' kg/wk</button>'; }).join('') + '</div>' : '') +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="pf-k">Recommended</div><div class="pf-big" style="color:' + acc + '">' + (rec || '—') + '<small> kcal</small></div><div class="pf-s">Based on ' + (ad && ad.v ? 'adaptive' : 'formula') + ' TDEE ' + (useT || '—') + (delta ? ' ' + (delta > 0 ? '+' : '−') + ' ' + Math.abs(delta) : '') + (floored ? ' · raised to the safe minimum' : '') + '</div></div>' +
     '<div style="text-align:right"><div class="pf-k">Current goal</div><div style="font-size:20px;font-weight:800">' + g.c + '</div><div class="pf-s">' + g.p + 'P · ' + g.cb + 'C · ' + g.f + 'F</div></div></div>' +
+    '<div class="pf-s" style="margin-top:10px">This goal is for <b>food only</b>. TDEE already includes your usual workouts and steps, so burned calories are shown next to it, not added to it.</div>' +
     (rec ? '<div class="pf-3" style="margin-top:14px">' + pfStat('Protein', rp + ' g', '', 'var(--p)') + pfStat('Carbs', rcb + ' g', '', 'var(--c)') + pfStat('Fat', rf + ' g', '', 'var(--f)') + '</div>' +
       '<button class="btn" style="margin-top:14px;background:' + acc + ';box-shadow:0 4px 16px ' + hexA(acc,0.3) + '" onclick="pfApply(' + rec + ',' + rp + ',' + rcb + ',' + rf + ')">Apply to daily goals</button>' : '<div class="pf-s" style="margin-top:10px">Log a weigh-in to get a recommendation.</div>')
   );

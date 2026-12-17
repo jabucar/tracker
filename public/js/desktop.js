@@ -402,7 +402,7 @@ function deskGym(){
     '<div><div class="dk-k">Today</div><b style="color:' + (sched ? 'var(--acc)' : 'var(--mut)') + '">' + (sched ? 'Workout' : 'Rest') + '</b></div>' +
     '<div><div class="dk-k">This week</div><b style="color:#0a84ff">' + gymWeekCount() + ' logged</b></div>' +
     '<div><div class="dk-k" title="Exercises with a heavier weight than 4 weeks ago">Improved</div><b>' + up + '/' + total + '</b></div>' +
-    '<div><div class="dk-k">Burn</div><b>~' + FBEOD_CAL + '</b></div></div>' +
+    '<div><div class="dk-k" title="Estimated per workout from your sets and body weight">Burn</div><b>~' + gymEstimateKcal() + '</b></div></div>' +
     gymLogHtml() +
     '<div class="dk-gymbar"><div class="dk-foot" style="margin:0">' + esc(GYM_PLAN_NAME) + ' · ' + GYM.length + ' exercises · ' + gymSetCount() + ' sets' + (ro ? ' · drag ≡ to reorder' : ' · click one to edit') + '</div>' +
       '<div style="display:flex;gap:6px">' + (ro ? '' : '<button class="dk-btn" onclick="openGymAdd()">+ Add</button>') +

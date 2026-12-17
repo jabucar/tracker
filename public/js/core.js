@@ -27,7 +27,15 @@
 // CONFIGURATION & CONSTANTS
 var GOAL = { c: 2000, p: 100, cb: 275, f: 56 }; // Default daily targets
 var TZ = 'Europe/Zagreb'; // Timezone for date calculations
-var FBEOD_CAL = 540; // Estimated kcal per FBEOD session (22 exercises, 32 working sets, 71 kg body weight)
+// Gym burn (v1.34). Estimated from the logged plan and current body weight:
+//   kcal = (MET − 1) × body weight (kg) × hours
+// MET 4.0 = weight training, several exercises, normal effort (Compendium of Physical
+// Activities: 3.5 light … 6.0 vigorous). We subtract 1 MET because resting burn is
+// already part of BMR/TDEE. Duration = warm-up + ~2¼ min per working set (set + rest).
+var GYM_MET = 4.0;
+var GYM_WARMUP_MIN = 8;
+var GYM_MIN_PER_SET = 2.25;
+var GYM_DEFAULT_KG = 71; // used only until a weigh-in is logged
 
 /** Returns current date in YYYY-MM-DD format based on local timezone */
 function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -53,11 +61,13 @@ var S = {
   gym: {},           // Current gym weights by exercise key
   gymOpen: {},       // Accordion state in Gym tab
   gymHistory: {},    // Weight history for charts
-  gymLog: {},        // Logged workouts by date: { 'YYYY-MM-DD': { t: time logged } }
+  gymLog: {},        // Logged workouts by date: { 'YYYY-MM-DD': { t: time logged, kcal: burn at log time } }
+  extraBurn: {},     // Manually added burned calories: { 'YYYY-MM-DD': [{ n: name, c: kcal, t: time }] }
   gymReorder: false, // Gym tab: rearrange mode on/off
   includeBurned: (function() {
-    try { var v = localStorage.getItem('cal_include_burned'); return v === null ? true : v === '1' }
-    catch(e) { return true }
+    // v1.34: the goal is for food only, so the calendar starts in Food mode (new key resets the old default)
+    try { return localStorage.getItem('cal_include_burned2') === '1' }
+    catch(e) { return false }
   })(),
   ringsMerged: (function() {
     try { return localStorage.getItem('rings_merged') === '1' }
