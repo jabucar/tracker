@@ -108,15 +108,23 @@ async function delMeal(i){S.meals.splice(i,1);await save('meals',{list:S.meals})
  * nutrition from the app's food table (or the nutrition label). Each item's grams can be
  * edited or the item removed, and the totals update as you type.
  *
- * The scan state lives in S.scan: { blob, url, txt, busy, res, err, ctl }.
+ * The scan state lives in S.scan: { imgs: [{blob,url}], txt, busy, res, err, ctl }.
+ * Photos are numbered 1..n in the order they were added; the server tells the AI the same
+ * numbers so the text can say "photo 2 is ...".
  * S.scan.res = { n, note, items: [{ name, grams, conf, src, match, per: {k,p,c,f} }] }
  */
 function scanHtml(){
   var c=S.scan,h='';
   if(!S.sample)return '<div class="empty">Scanning isn\'t available in this view.</div>';
   if(S.lim&&S.lim.images){
-    if(c.url)h+='<img class="pv" src="'+c.url+'">';
-    h+='<button class="btn g2" style="margin-top:0" onclick="document.getElementById(\'sf\').click()">'+(c.url?'Change photo':'Take or choose a photo')+'</button><input type="file" id="sf" accept="image/*" hidden onchange="pickImg(this)">';
+    var im=c.imgs||[];
+    h+='<input type="file" id="sf" accept="image/*" multiple hidden onchange="pickImg(this)">';
+    if(!im.length)h+='<button class="btn g2" style="margin-top:0" onclick="document.getElementById(\'sf\').click()">Take or choose a photo</button>';
+    else{
+      h+='<div class="scan-ph">'+im.map(function(x,i){return '<div class="sp"><img src="'+x.url+'" alt="Photo '+(i+1)+'"><span class="n">'+(i+1)+'</span><button class="x" aria-label="Remove photo '+(i+1)+'" onclick="dropImg('+i+')">✕</button></div>'}).join('')+
+        (im.length<SCAN_MAX?'<button class="sp plus" aria-label="Add another photo" onclick="document.getElementById(\'sf\').click()">+</button>':'')+'</div>';
+      if(im.length>1)h+='<div class="scan-hint">Refer to photos by number, e.g. “photo 2 is the sauce”.</div>';
+    }
   }else h+='<div class="sub">Photos can\'t be sent from this view, but you can describe the meal in text below and I\'ll still calculate it.</div>';
   h+='<label>Extra info (optional)</label><textarea id="st" rows="3" placeholder="e.g. 200 g cooked rice, chicken fried in 1 tbsp oil" oninput="S.scan.txt=this.value">'+esc(c.txt)+'</textarea>';
   if(c.busy)h+='<button class="btn" disabled style="opacity:.6">Analysing…</button><button class="btn g2" onclick="stopScan()">Stop</button>';
@@ -160,33 +168,40 @@ function scanDel(i){var x=S.scan.res;if(!x)return;var n=$('rn');if(n)x.n=n.value
 /** Redraws the scan sheet if the scan mode is currently active. */
 function redrawScan(){if(S.sheet&&S.sheet.mode==='scan')drawSheet()}
 
-/** Resizes an image file to a max dimension of 1280px (canvas JPEG at 0.85 quality)
- * to keep uploads small for the AI scan endpoint.
+/** Resizes an image file to a max dimension of 1280px (canvas JPEG at 0.8 quality)
+ * to keep uploads small for the AI scan endpoint (several photos go in one request).
  */
 function shrink(file){return new Promise(function(ok,no){
   var u=URL.createObjectURL(file),im=new Image();
-  im.onload=function(){var m=1280,k=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(function(b){b?ok(b):no()},'image/jpeg',.85)};
+  im.onload=function(){var m=1280,k=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(function(b){b?ok(b):no()},'image/jpeg',.8)};
   im.onerror=function(){URL.revokeObjectURL(u);no()};im.src=u;
 })}
-/** Handles image file selection: shrinks it, stores as blob + object URL in S.scan,
- * and redraws the scan sheet.
+var SCAN_MAX=5;
+/** Handles image file selection (one or several files): shrinks each one, appends it to
+ * S.scan.imgs (up to SCAN_MAX) and redraws the scan sheet.
  */
 async function pickImg(inp){
-  var f=inp.files&&inp.files[0];if(!f)return;var c=S.scan;
-  try{var b=await shrink(f);if(c.url)URL.revokeObjectURL(c.url);c.blob=b;c.url=URL.createObjectURL(b);c.res=null;c.err=''}
-  catch(e){c.err="Couldn't read that image. Try another one."}
+  var fs=Array.prototype.slice.call(inp.files||[]);inp.value='';if(!fs.length)return;var c=S.scan;
+  c.imgs=c.imgs||[];
+  for(var i=0;i<fs.length&&c.imgs.length<SCAN_MAX;i++){
+    try{var b=await shrink(fs[i]);c.imgs.push({blob:b,url:URL.createObjectURL(b)});c.res=null;c.err=''}
+    catch(e){c.err="Couldn't read that image. Try another one."}
+  }
+  if(c.imgs.length>=SCAN_MAX&&i<fs.length)c.err='Up to '+SCAN_MAX+' photos per scan.';
   redrawScan();
 }
+/** Removes photo i; the remaining photos are renumbered. */
+function dropImg(i){var c=S.scan,x=c.imgs&&c.imgs[i];if(!x)return;URL.revokeObjectURL(x.url);c.imgs.splice(i,1);c.res=null;redrawScan()}
 /** Aborts any in-progress scan request via the AbortController. */
 function stopScan(){if(S.scan.ctl)S.scan.ctl.abort()}
 
 /** Runs the AI scan (photo and/or text) and stores the food list in S.scan.res. */
 async function runScan(){
   var c=S.scan;
-  if(!c.blob&&!c.txt.trim()){c.err='Add a photo or some text first.';redrawScan();return}
+  if(!(c.imgs&&c.imgs.length)&&!c.txt.trim()){c.err='Add a photo or some text first.';redrawScan();return}
   c.busy=true;c.err='';c.res=null;c.ctl=new AbortController();redrawScan();
   try{
-    var d=await S.sample.meal(c.txt.trim(),c.blob,c.ctl.signal);
+    var d=await S.sample.meal(c.txt.trim(),(c.imgs||[]).map(function(x){return x.blob}),c.ctl.signal);
     var items=(d.items||[]).map(function(it){var p=it.per||{};return {name:String(it.name||'Food').slice(0,50),grams:num(it.grams),conf:it.conf,src:it.src,match:it.match||'',per:{k:+p.k||0,p:+p.p||0,c:+p.c||0,f:+p.f||0}}}).filter(function(it){return it.grams>0});
     if(!items.length)c.err=d.note||"Couldn't find any food. Add more detail in the text box.";
     else c.res={n:String(d.name||'Scanned meal').slice(0,60),note:d.note?String(d.note).slice(0,200):'',items:items};
@@ -210,7 +225,7 @@ async function useScan(mode){
   else{resetScan();setMode('meals')}
 }
 /** Clears the scan state (revokes object URL, resets all scan fields). */
-function resetScan(){var c=S.scan;if(c.url)URL.revokeObjectURL(c.url);S.scan={blob:null,url:'',txt:'',busy:false,res:null,err:'',ctl:null}}
+function resetScan(){(S.scan.imgs||[]).forEach(function(x){URL.revokeObjectURL(x.url)});S.scan={imgs:[],txt:'',busy:false,res:null,err:'',ctl:null}}
 
 /** Switches from scan results back to the quick-add form, pre-filling the totals. */
 function editScan(){var x=S.scan.res;if(!x)return;var t=scanTot();S.pre={n:scanName(),c:t.c,p:t.p,cb:t.cb,f:t.f};setMode('quick')}
