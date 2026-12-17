@@ -159,7 +159,7 @@ var HAND = [
   { n: 'Hand portion: thumb of fat', c: 90, p: 0, cb: 0, f: 10, fi: 0, g: 'f', b: '👍 Thumb', s: 'fat' }
 ];
 async function handAdd(i, d){
-  var h = HAND[i], e = { id: uid(), n: h.n, c: h.c, p: h.p, cb: h.cb, f: h.f, fi: h.fi, g: h.g };
+  var h = HAND[i], e = { id: uid(), n: h.n, c: h.c, p: h.p, cb: h.cb, f: h.f, fi: h.fi, g: h.g }; withCat(e);
   await setDay(d, dayList(d).concat([e]), 'e:' + e.id); render();
 }
 async function plateToggle(d, i, part){

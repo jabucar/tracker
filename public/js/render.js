@@ -155,25 +155,34 @@ function toggleBurnedCal() {
  *   effCal = includeBurned ? max(0, eaten - burned) : eaten
  *   left = goal - effCal   (negative = over goal)
  */
-/* v1.36 meal photo cards: the photo depends only on the meal's place in the day
- * (1st breakfast, 2nd lunch, 3rd dinner, then snacks), so it is always the same. */
-var MEAL_SLOTS = [['Breakfast', 'breakfast'], ['Lunch', 'lunch'], ['Dinner', 'dinner'], ['Snack', 'snack']];
-function mealSlot(i) { return MEAL_SLOTS[Math.min(i, 3)]; }
-function mealImg(i) { return '/img/meals/' + mealSlot(i)[1] + '.jpg'; }
+/* v1.39 meal categories: Breakfast, Lunch, Dinner and Snack are always shown, each
+ * with its own fixed photo. An entry keeps its category in e.m ('b','l','d','s'),
+ * chosen in the add sheet. Older entries without one fall back to their place in the
+ * day (1st breakfast, 2nd lunch, 3rd dinner, then snacks). */
+var MEAL_CATS = [['b', 'Breakfast', 'breakfast'], ['l', 'Lunch', 'lunch'], ['d', 'Dinner', 'dinner'], ['s', 'Snack', 'snack']];
+function mealCat(e, i) { if (e && /^[blds]$/.test(e.m)) return e.m; return ['b', 'l', 'd'][i] || 's'; }
+function catInfo(k) { for (var i = 0; i < MEAL_CATS.length; i++) if (MEAL_CATS[i][0] === k) return MEAL_CATS[i]; return MEAL_CATS[3]; }
+/** Category that fits the time of day, used when the sheet opens without one. */
+function guessCat() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'b' : h >= 11 && h < 16 ? 'l' : h >= 16 && h < 22 ? 'd' : 's'; }
 function mealTilesHtml(list, date) {
-  var h = list.map(function (e, i) {
-    var sl = mealSlot(i);
-    return '<article class="meal"><img src="' + mealImg(i) + '" alt="" loading="lazy"><span class="meal-tag glass">' + sl[0] + '</span>' +
-      '<button class="meal-x glass" onclick="delEntry(\'' + date + '\',' + i + ')" aria-label="Remove ' + qa(e.n) + '">✕</button>' +
-      '<div class="meal-b"><div class="meal-n">' + esc(e.n) + (e.id ? syncMark('e:' + e.id) : '') + '</div><div class="meal-m">P ' + e.p + ', C ' + e.cb + ', F ' + e.f + '</div><div class="meal-k">' + r(e.c) + ' kcal</div></div></article>';
-  }).join('');
-  if (date <= today()) {
-    var n = list.length, sl = mealSlot(n), left = r(S.goals.c - tot(list).c);
-    h += '<article class="meal meal-add' + (n % 2 ? '' : ' wide') + '"><img src="' + mealImg(n) + '" alt="" loading="lazy"><div class="meal-veil"></div><span class="meal-tag glass dark">' + sl[0] + '</span>' +
-      '<button class="meal-cta glass dark" onclick="openSheet()"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add ' + sl[0].toLowerCase() + (left > 0 && n % 2 === 0 ? ', about ' + left + ' kcal fits' : '') + '</button></article>';
-  } else if (!list.length) h = '<div class="empty">Nothing logged yet</div>';
-  return '<div class="meals">' + h + '</div>';
+  var canAdd = date === today(), groups = { b: [], l: [], d: [], s: [] };
+  list.forEach(function (e, i) { groups[mealCat(e, i)].push([e, i]); });
+  return '<div class="meals">' + MEAL_CATS.map(function (c) {
+    var g = groups[c[0]], kc = g.reduce(function (a, x) { return a + (x[0].c || 0); }, 0);
+    var rows = g.map(function (x) {
+      var e = x[0];
+      return '<div class="mrow"><div class="mrow-t"><div class="meal-n">' + esc(e.n) + (e.id ? syncMark('e:' + e.id) : '') + '</div><div class="meal-m">' + r(e.c) + ' kcal, P ' + e.p + ' C ' + e.cb + ' F ' + e.f + '</div></div>' +
+        '<button class="mrow-x" onclick="delEntry(\'' + date + '\',' + x[1] + ')" aria-label="Remove ' + qa(e.n) + '">✕</button></div>';
+    }).join('');
+    return '<article class="meal' + (g.length ? '' : ' is-empty') + '"><div class="meal-ph"><img src="/img/meals/' + c[2] + '.jpg" alt="" loading="lazy">' +
+      '<span class="meal-tag glass">' + c[1] + '</span>' +
+      (canAdd ? '<button class="meal-plus glass" onclick="openSheet(\'' + c[0] + '\')" aria-label="Add to ' + c[1] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>' : '') +
+      (kc ? '<span class="meal-kc glass dark">' + r(kc) + ' kcal</span>' : '') + '</div>' +
+      '<div class="meal-b">' + (rows || '<div class="meal-none">' + (canAdd ? 'Nothing yet' : 'Nothing logged') + '</div>') + '</div></article>';
+  }).join('') + '</div>';
 }
+/** Sets the chosen category on a new entry (from the open add sheet, else by time). */
+function withCat(e) { e.m = (S.sheet && S.sheet.cat) || guessCat(); return e; }
 
 function summary(date){
   var list=dayList(date),t=tot(list),g=S.goals,burned=getBurned(date);
@@ -258,6 +267,8 @@ function render(){
 }
 
 // THIS WEEK STRIP (phone Today screen, v1.32)
+/** v1.39: the week's difference from the goal as a percentage only (+4%, −6%). */
+function wkPct(avg,g){var p=g?Math.round((avg-g)/g*100):0;return (p>0?'+':p<0?'−':'')+Math.abs(p)+'%'}
 /** Mon–Sun mini bars of calories eaten vs goal; tap a day to open it in the Calendar. */
 function weekStripHtml(){
   var td=today(),mon=getWeekMonday(td),g=S.goals.c,cols='',sum=0,n=0,names=['M','T','W','T','F','S','S'];
@@ -269,7 +280,7 @@ function weekStripHtml(){
   }
   var avg=n?r(sum/n):null;
   return '<div class="sec">This week</div><div class="card wk">'+
-    '<div class="wk-h"><span>'+(avg==null?'No finished days logged yet':'Avg <b>'+avg+'</b> kcal/day')+'</span>'+(avg==null?'':'<span style="color:'+(avg>g*1.1?'var(--warn)':avg<g*0.9?'var(--mut)':'var(--acc)')+'">'+(avg>g?'+':'')+(avg-g)+' vs goal</span>')+'</div>'+
+    '<div class="wk-h"><span>'+(avg==null?'No finished days logged yet':'Avg <b>'+avg+'</b> kcal/day')+'</span>'+(avg==null?'':'<span style="color:'+(avg>g*1.1?'var(--warn)':avg<g*0.9?'var(--mut)':'var(--acc)')+'">'+wkPct(avg,g)+' vs goal</span>')+'</div>'+
     '<div class="wk-row">'+cols+'</div><div class="wk-f">Bar full = daily goal · <span class="gl-txt">outline = workout logged</span> · <span class="gd-txt">gold dot = good day</span> · tap a day to open it</div></div>';
 }
 /** Opens the Calendar tab on a given day. */
