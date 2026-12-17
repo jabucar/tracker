@@ -23,10 +23,13 @@
  *     one tap applies them to the daily goals used on Today and Calendar
  * ===================================================================== */
 
-var PF_COLORS = ['#30d158','#0a84ff','#bf5af2','#ff9f0a','#ff375f','#64d2ff','#ffd60a','#ffffff'];
+// v1.36 iOS glass design: accents come from the app palette (blue by default).
+var PF_COLORS = ['#0a66f0','#5a63f2','#8a3fdc','#12b5a5','#f29d1f','#ff3b6b'];
+/** The profile accent, falling back to blue when an older colour (outside the palette) is saved. */
+function pfAcc(p){ var c = String((p && p.color) || '').toLowerCase(); return PF_COLORS.indexOf(c) >= 0 ? c : PF_COLORS[0]; }
 var PF_EMOJI = ['', '💪','🔥','🦍','⚡️','🏋️','🥷','🐺','👑','🚀','🍗','😈'];
 var PF_ACT = [[1.2,'Sedentary'],[1.375,'Light (1–3×/wk)'],[1.55,'Moderate (3–5×/wk)'],[1.725,'Very active (6–7×/wk)'],[1.9,'Athlete']];
-var PF_DEFAULT = { name:'Jakov', bio:'', emoji:'', photo:'', color:'#30d158', sex:'m', age:17, height:178, activity:1.55, goal:'maintain', rate:0.25, target:null, startW:null };
+var PF_DEFAULT = { name:'Jakov', bio:'', emoji:'', photo:'', color:'#0a66f0', sex:'m', age:17, height:178, activity:1.55, goal:'maintain', rate:0.25, target:null, startW:null };
 
 /** Merges stored profile data with defaults (and the old height stored with weight). */
 function normProfile(p){
@@ -37,24 +40,23 @@ function normProfile(p){
 
 /** Applies the profile accent colour to the whole app and refreshes the avatar button. */
 function applyProfileTheme(){
-  var p = S.profile || PF_DEFAULT, c = p.color || '#30d158', st = document.documentElement.style;
+  var p = S.profile || PF_DEFAULT, c = pfAcc(p), st = document.documentElement.style;
   st.setProperty('--acc', c);
   st.setProperty('--glow', hexA(c, 0.12));
   var b = document.getElementById('profile-btn');
   if (b) {
     b.innerHTML = avatarInner(p, 14);
-    b.style.boxShadow = '0 0 0 2px #000, 0 0 0 3.5px ' + c;
     b.style.overflow = 'hidden'; b.style.padding = '0';
   }
 }
 /** '#rrggbb' + alpha → rgba() string. */
-function hexA(h, a){ h = (h || '#30d158').replace('#',''); if (h.length === 3) h = h.replace(/./g,'$&$&'); var n = parseInt(h,16); return 'rgba(' + (n>>16&255) + ',' + (n>>8&255) + ',' + (n&255) + ',' + a + ')'; }
+function hexA(h, a){ h = (h || '#0a66f0').replace('#',''); if (h.length === 3) h = h.replace(/./g,'$&$&'); var n = parseInt(h,16); return 'rgba(' + (n>>16&255) + ',' + (n>>8&255) + ',' + (n&255) + ',' + a + ')'; }
 /** Inner HTML of an avatar: photo → emoji → initials. */
 function avatarInner(p, fs){
   if (p.photo) return '<img src="' + p.photo + '" style="width:100%;height:100%;object-fit:cover;display:block">';
   if (p.emoji) return '<span style="font-size:' + Math.round(fs*1.25) + 'px;line-height:1">' + p.emoji + '</span>';
   var ini = String(p.name || 'J').trim().split(/\s+/).map(function(x){ return x[0] || '' }).join('').slice(0,2).toUpperCase() || 'J';
-  return '<span style="font-size:' + fs + 'px;font-weight:800;color:#fff">' + esc(ini) + '</span>';
+  return '<span style="font-size:' + fs + 'px;font-weight:700;color:#fff">' + esc(ini) + '</span>';
 }
 
 /* ---------- Weight math ---------- */
@@ -111,7 +113,7 @@ function pfAdaptive(tr){
   if (span < 7) return { need: 0, short: true };
   return { v: Math.round(sum / cnt - (b.t - a.t) * 7700 / span), days: cnt, intake: Math.round(sum / cnt) };
 }
-function pfBmiCat(b){ return b < 18.5 ? ['Underweight','#64d2ff'] : b < 25 ? ['Healthy','#30d158'] : b < 30 ? ['Overweight','#ff9f0a'] : ['Obese','#ff453a']; }
+function pfBmiCat(b){ return b < 18.5 ? ['Underweight','var(--c)'] : b < 25 ? ['Healthy','var(--acc)'] : b < 30 ? ['Overweight','var(--warn)'] : ['Obese','var(--over)']; }
 function pfFmt(n, d){ return n == null || !isFinite(n) ? '—' : (Math.round(n * Math.pow(10, d||1)) / Math.pow(10, d||1)).toFixed(d == null ? 1 : d); }
 function pfSigned(n, u){ if (n == null || !isFinite(n)) return '—'; var v = Math.round(n*10)/10; return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1) + (u || ''); }
 
@@ -137,7 +139,7 @@ function pfStat(label, val, sub, color){
 }
 
 function renderProfile(animate){
-  var p = S.profile, acc = p.color || '#30d158';
+  var p = S.profile, acc = pfAcc(p);
   var es = pfEntries(), tr = pfTrend(es), last = tr[tr.length-1] || null;
   var cur = last ? last.w : null, trendW = last ? last.t : null;
   var rate = pfRate(tr, 28);
@@ -174,7 +176,7 @@ function renderProfile(animate){
       '<label>Bio / motto</label><input id="pf-bio" value="' + esc(p.bio || '') + '" maxlength="60" placeholder="e.g. Road to 80 kg lean" onchange="pfSet(\'bio\',this.value.trim())">' +
       '<label>Accent colour</label><div class="pf-row-wrap">' + sw + '</div>' +
       '<label>Avatar</label><div class="pf-row-wrap">' + em + '</div>' +
-      '<div class="pf-row-wrap" style="margin-top:10px"><button class="pf-mini" onclick="document.getElementById(\'pf-file\').click()">📷 Upload photo</button>' + (p.photo ? '<button class="pf-mini" style="color:#ff453a" onclick="pfSet(\'photo\',\'\')">Remove photo</button>' : '') + '</div>'
+      '<div class="pf-row-wrap" style="margin-top:10px"><button class="pf-mini" onclick="document.getElementById(\'pf-file\').click()">📷 Upload photo</button>' + (p.photo ? '<button class="pf-mini" style="color:var(--over)" onclick="pfSet(\'photo\',\'\')">Remove photo</button>' : '') + '</div>'
     ) +
     '<div class="pf-sec">Body</div>' + pfCard(
       '<div class="seg" style="margin-bottom:6px"><button class="' + (p.sex !== 'f' ? 'on' : '') + '" onclick="pfSet(\'sex\',\'m\')">Male</button><button class="' + (p.sex === 'f' ? 'on' : '') + '" onclick="pfSet(\'sex\',\'f\')">Female</button></div>' +
@@ -189,11 +191,11 @@ function renderProfile(animate){
   // WEIGHT OVERVIEW
   var d7 = a7 && last ? last.t - a7.t : null, d30 = a30 && last ? last.t - a30.t : null, dAll = startW && trendW ? trendW - startW : null;
   var wantDown = p.target && startW ? p.target < startW : p.goal === 'cut';
-  function col(v){ if (v == null || Math.abs(v) < 0.05) return 'var(--mut)'; return (v < 0) === wantDown ? '#30d158' : '#ff9f0a'; }
+  function col(v){ if (v == null || Math.abs(v) < 0.05) return 'var(--mut)'; return (v < 0) === wantDown ? 'var(--acc)' : 'var(--warn)'; }
   h += '<div class="pf-sec">Weight</div>';
   var top = '<div style="display:flex;justify-content:space-between;align-items:flex-end">' +
     '<div><div class="pf-k">Trend weight</div><div class="pf-big">' + (trendW ? pfFmt(trendW) : '—') + '<small> kg</small></div>' +
-    '<div class="pf-s">Last weigh-in ' + (last ? '<b style="color:#fff">' + pfFmt(cur) + ' kg</b> · ' + pfRel(last.d) : '—') + '</div></div>' +
+    '<div class="pf-s">Last weigh-in ' + (last ? '<b style="color:var(--fg)">' + pfFmt(cur) + ' kg</b> · ' + pfRel(last.d) : '—') + '</div></div>' +
     '<div style="text-align:right"><div class="pf-k">Weekly rate</div><div style="font-size:22px;font-weight:800;color:' + col(rate) + '">' + (rate == null ? '—' : pfSigned(rate, '')) + '<small style="font-size:12px;color:var(--mut)"> kg/wk</small></div></div></div>' +
     '<div class="pf-3">' + pfStat('7 days', pfSigned(d7, ' kg'), '', col(d7)) + pfStat('30 days', pfSigned(d30, ' kg'), '', col(d30)) + pfStat('Total', pfSigned(dAll, ' kg'), startW ? 'from ' + pfFmt(startW) : '', col(dAll)) + '</div>';
   // Goal progress
@@ -201,7 +203,7 @@ function renderProfile(animate){
     var total = p.target - startW, done = trendW - startW, pct = total ? Math.max(0, Math.min(100, done / total * 100)) : 100, left = p.target - trendW;
     var eta = '';
     if (Math.abs(left) < 0.2) eta = '🎉 Goal reached!';
-    else if (rate && (left < 0) === (rate < 0) && Math.abs(rate) > 0.02) { var wks = Math.abs(left / rate), dd = pfAddDays(today(), Math.round(wks * 7)); eta = 'ETA <b style="color:#fff">' + new Date(dd + 'T12:00:00').toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) + '</b> · ~' + Math.ceil(wks) + ' wks'; }
+    else if (rate && (left < 0) === (rate < 0) && Math.abs(rate) > 0.02) { var wks = Math.abs(left / rate), dd = pfAddDays(today(), Math.round(wks * 7)); eta = 'ETA <b style="color:var(--fg)">' + new Date(dd + 'T12:00:00').toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) + '</b> · ~' + Math.ceil(wks) + ' wks'; }
     else eta = 'Trend is not moving toward the goal yet';
     top += '<div style="margin-top:16px"><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px"><span>' + pfFmt(startW) + ' kg</span><span style="color:' + acc + '">' + Math.round(pct) + '% · ' + pfSigned(left, ' kg') + ' to go</span><span>🎯 ' + pfFmt(p.target) + ' kg</span></div>' +
       '<div class="pf-bar"><i style="width:' + pct + '%;background:linear-gradient(90deg,' + hexA(acc,0.55) + ',' + acc + ')"></i></div><div class="pf-s" style="margin-top:6px">' + eta + '</div></div>';
@@ -296,25 +298,25 @@ function pfChart(tr, p, acc){
   function X(d){ return L + pfDays(startD, d) / spanD * (W - L - R); }
   function Y(v){ return T + (mx - v) / (mx - mn) * (H - T - B); }
   var grid = '', step = (mx - mn) / 4;
-  for (var i = 0; i <= 4; i++) { var v = mn + step * i, y = Y(v); grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,0.06)"/><text x="' + (L - 6) + '" y="' + (y + 3).toFixed(1) + '" font-size="9" fill="#8e8e93" text-anchor="end">' + v.toFixed(1) + '</text>'; }
+  for (var i = 0; i <= 4; i++) { var v = mn + step * i, y = Y(v); grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(20,20,20,0.06)"/><text x="' + (L - 6) + '" y="' + (y + 3).toFixed(1) + '" font-size="9" fill="var(--mut)" text-anchor="end">' + v.toFixed(1) + '</text>'; }
   // x labels: start, middle, end
-  var xl = [startD, pfAddDays(startD, Math.round(spanD / 2)), end].map(function(d, i){ return '<text x="' + X(d).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" fill="#8e8e93" text-anchor="' + (['start','middle','end'][i]) + '">' + new Date(d + 'T12:00:00').toLocaleDateString('en-GB', {day:'numeric', month:'short'}) + '</text>'; }).join('');
+  var xl = [startD, pfAddDays(startD, Math.round(spanD / 2)), end].map(function(d, i){ return '<text x="' + X(d).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" fill="var(--mut)" text-anchor="' + (['start','middle','end'][i]) + '">' + new Date(d + 'T12:00:00').toLocaleDateString('en-GB', {day:'numeric', month:'short'}) + '</text>'; }).join('');
   var line = pts.map(function(e, i){ return (i ? 'L' : 'M') + X(e.d).toFixed(1) + ' ' + Y(e.t).toFixed(1); }).join(' ');
   var area = pts.length > 1 ? line + ' L' + X(pts[pts.length-1].d).toFixed(1) + ' ' + (H - B) + ' L' + X(pts[0].d).toFixed(1) + ' ' + (H - B) + ' Z' : '';
   var goal = p.target ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p.target).toFixed(1) + '" y2="' + Y(p.target).toFixed(1) + '" stroke="' + acc + '" stroke-dasharray="4 4" stroke-opacity="0.7"/><text x="' + (W - R) + '" y="' + (Y(p.target) - 4).toFixed(1) + '" font-size="9" font-weight="700" fill="' + acc + '" text-anchor="end">🎯 ' + p.target + '</text>' : '';
   var dots = pts.map(function(e, i){
     var s = S.pf.sel === e.d;
-    return '<circle cx="' + X(e.d).toFixed(1) + '" cy="' + Y(e.w).toFixed(1) + '" r="' + (s ? 5 : 3) + '" fill="' + (s ? '#fff' : 'rgba(255,255,255,0.45)') + '"/>' +
+    return '<circle cx="' + X(e.d).toFixed(1) + '" cy="' + Y(e.w).toFixed(1) + '" r="' + (s ? 5 : 3) + '" fill="' + (s ? 'var(--fg)' : 'rgba(20,20,20,0.45)') + '"/>' +
       '<rect x="' + (X(e.d) - 9).toFixed(1) + '" y="' + T + '" width="18" height="' + (H - T - B) + '" fill="transparent" onclick="S.pf.sel=\'' + e.d + '\';renderProfile()"/>';
   }).join('');
   var sel = pts.filter(function(e){ return e.d === S.pf.sel; })[0] || pts[pts.length-1];
-  var selLine = S.pf.sel ? '<line x1="' + X(sel.d).toFixed(1) + '" x2="' + X(sel.d).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="rgba(255,255,255,0.25)"/>' : '';
+  var selLine = S.pf.sel ? '<line x1="' + X(sel.d).toFixed(1) + '" x2="' + X(sel.d).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="rgba(20,20,20,0.25)"/>' : '';
   var head = '<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:0 6px 8px"><div><div class="pf-k">' + new Date(sel.d + 'T12:00:00').toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'}) + '</div>' +
     '<div style="font-size:22px;font-weight:800">' + pfFmt(sel.w) + ' <small style="font-size:12px;color:var(--mut)">kg</small> <span style="font-size:13px;color:' + acc + ';font-weight:700">trend ' + pfFmt(sel.t) + '</span></div>' + (sel.n ? '<div class="pf-s">' + esc(sel.n) + '</div>' : '') + '</div>' + seg + '</div>';
   return head + '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="display:block"><defs><linearGradient id="pfg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + acc + '" stop-opacity="0.35"/><stop offset="1" stop-color="' + acc + '" stop-opacity="0"/></linearGradient></defs>' +
     grid + xl + (area ? '<path d="' + area + '" fill="url(#pfg)"/>' : '') + goal + selLine +
     '<path d="' + line + '" fill="none" stroke="' + acc + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' + dots + '</svg>' +
-    '<div class="pf-s" style="padding:6px 6px 0;display:flex;gap:14px"><span><i class="pf-lg" style="background:rgba(255,255,255,0.45)"></i>Weigh-ins</span><span><i class="pf-lg" style="background:' + acc + '"></i>Trend</span>' + (p.target ? '<span><i class="pf-lg" style="background:transparent;border:1px dashed ' + acc + '"></i>Target</span>' : '') + '</div>';
+    '<div class="pf-s" style="padding:6px 6px 0;display:flex;gap:14px"><span><i class="pf-lg" style="background:rgba(20,20,20,0.45)"></i>Weigh-ins</span><span><i class="pf-lg" style="background:' + acc + '"></i>Trend</span>' + (p.target ? '<span><i class="pf-lg" style="background:transparent;border:1px dashed ' + acc + '"></i>Target</span>' : '') + '</div>';
 }
 
 /* ---------- Helpers & actions ---------- */

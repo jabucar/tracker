@@ -126,25 +126,25 @@ function calorieChartHtml(){
     var isSel = p.item.date === S.view;
     var isToday = p.item.date === today();
     var hasVal = p.item.hasData;
-    var col = hasVal ? 'var(--acc)' : 'rgba(255,255,255,0.2)';
+    var col = hasVal ? 'var(--acc)' : 'rgba(20,20,20,0.2)';
     var r = isSel ? 6 : (range === 'week' ? 4.5 : 3);
     
     dotsSvg += '<g class="cpt" onclick="pickDay(&quot;' + p.item.date + '&quot;)" style="cursor:pointer">';
     dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (r + 7) + '" fill="transparent" />';
     
     if (hasVal || !p.item.isFuture) {
-      dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + (isSel ? '#ffffff' : col) + '" stroke="#000000" stroke-width="2" />';
+      dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + (isSel ? 'var(--fg)' : col) + '" stroke="var(--card)" stroke-width="2" />';
     } else {
-      dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + (padT + chartH) + '" r="2" fill="rgba(255,255,255,0.15)" />';
+      dotsSvg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + (padT + chartH) + '" r="2" fill="rgba(20,20,20,0.15)" />';
     }
     
     if ((range === 'week' && hasVal) || (isSel && hasVal)) {
-      dotsSvg += '<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 8).toFixed(1) + '" font-size="9" font-weight="700" fill="' + (isSel ? '#ffffff' : 'var(--acc)') + '" text-anchor="middle">' + Math.round(p.item.cal) + '</text>';
+      dotsSvg += '<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 8).toFixed(1) + '" font-size="9" font-weight="700" fill="' + (isSel ? 'var(--fg)' : 'var(--acc)') + '" text-anchor="middle">' + Math.round(p.item.cal) + '</text>';
     }
     
     var showLabel = range === 'week' || p.item.dayNum === 1 || p.item.dayNum % 5 === 0 || p.item.dayNum === numDays || isSel;
     if (showLabel) {
-      dotsSvg += '<text x="' + p.x.toFixed(1) + '" y="' + (svgH - 8) + '" font-size="9" font-weight="' + (isSel || isToday ? '700' : '500') + '" fill="' + (isSel ? '#ffffff' : isToday ? 'var(--acc)' : '#8e8e93') + '" text-anchor="middle">' + p.item.label + '</text>';
+      dotsSvg += '<text x="' + p.x.toFixed(1) + '" y="' + (svgH - 8) + '" font-size="9" font-weight="' + (isSel || isToday ? '700' : '500') + '" fill="' + (isSel ? 'var(--fg)' : isToday ? 'var(--acc)' : 'var(--mut)') + '" text-anchor="middle">' + p.item.label + '</text>';
     }
     dotsSvg += '</g>';
   });
@@ -155,26 +155,26 @@ function calorieChartHtml(){
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
       '<div>' +
         '<div style="font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:0.5px">' + titleText + '</div>' +
-        '<div style="font-size:20px;font-weight:800;color:#ffffff;margin-top:2px">' +
-          avg + ' <small style="font-size:12px;font-weight:600;color:rgba(255,69,58,0.9)">avg kcal</small>' +
+        '<div style="font-size:20px;font-weight:800;color:var(--fg);margin-top:2px">' +
+          avg + ' <small style="font-size:12px;font-weight:600;color:rgba(255,79,31,0.9)">avg kcal</small>' +
         '</div>' +
       '</div>' +
-      '<div style="display:flex;background:#2c2c2e;border-radius:10px;padding:2px">' +
-        '<button onclick="setChartRange(&quot;week&quot;)" style="border:0;background:' + (range === 'week' ? '#3a3a3c' : 'none') + ';color:' + (range === 'week' ? '#fff' : 'var(--mut)') + ';font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer">Week</button>' +
-        '<button onclick="setChartRange(&quot;month&quot;)" style="border:0;background:' + (range === 'month' ? '#3a3a3c' : 'none') + ';color:' + (range === 'month' ? '#fff' : 'var(--mut)') + ';font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer">Month</button>' +
+      '<div style="display:flex;background:var(--pill);border-radius:10px;padding:2px">' +
+        '<button onclick="setChartRange(&quot;week&quot;)" style="border:0;background:' + (range === 'week' ? 'var(--pill2)' : 'none') + ';color:' + (range === 'week' ? 'var(--fg)' : 'var(--mut)') + ';font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer">Week</button>' +
+        '<button onclick="setChartRange(&quot;month&quot;)" style="border:0;background:' + (range === 'month' ? 'var(--pill2)' : 'none') + ';color:' + (range === 'month' ? 'var(--fg)' : 'var(--mut)') + ';font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer">Month</button>' +
       '</div>' +
     '</div>' +
     '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
       '<svg width="' + svgW + '" height="' + svgH + '" viewBox="0 0 ' + svgW + ' ' + svgH + '" style="display:block">' +
         '<!-- Zero axis line -->' +
-        '<line x1="' + padL + '" y1="' + (padT + chartH) + '" x2="' + (svgW - padR) + '" y2="' + (padT + chartH) + '" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>' +
+        '<line x1="' + padL + '" y1="' + (padT + chartH) + '" x2="' + (svgW - padR) + '" y2="' + (padT + chartH) + '" stroke="rgba(20,20,20,0.12)" stroke-width="1"/>' +
         '<!-- Green Dashed Line for Daily Limit (Goal) -->' +
         '<line x1="' + padL + '" y1="' + goalY.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + goalY.toFixed(1) + '" stroke="var(--acc)" stroke-dasharray="4 4" stroke-width="1.5" opacity="0.8"/>' +
         '<text x="' + (padL - 4) + '" y="' + (goalY + 3).toFixed(1) + '" font-size="9" font-weight="700" fill="var(--acc)" text-anchor="end">' + g.c + '</text>' +
         (avgY !== null ? (
           '<!-- Transparent Red Line for Average -->' +
-          '<line x1="' + padL + '" y1="' + avgY.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + avgY.toFixed(1) + '" stroke="rgba(255, 69, 58, 0.55)" stroke-width="2"/>' +
-          '<text x="' + (svgW - padR) + '" y="' + (avgY - 4).toFixed(1) + '" font-size="9" font-weight="700" fill="rgba(255, 69, 58, 0.9)" text-anchor="end">Avg ' + avg + '</text>'
+          '<line x1="' + padL + '" y1="' + avgY.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + avgY.toFixed(1) + '" stroke="rgba(255,79,31, 0.55)" stroke-width="2"/>' +
+          '<text x="' + (svgW - padR) + '" y="' + (avgY - 4).toFixed(1) + '" font-size="9" font-weight="700" fill="rgba(255,79,31, 0.9)" text-anchor="end">Avg ' + avg + '</text>'
         ) : '') +
         (activePoints.length > 1 ? (
           '<!-- Green Line connecting points (pravci) -->' +
@@ -233,7 +233,7 @@ function statsHtml(){
     return '<div class="stat-card">' +
       '<div class="slabel">' + label + '</div>' +
       '<div class="sval">' + Math.round(eaten) + '<small> / ' + Math.round(target) + ' kcal</small></div>' +
-      '<div class="starget">' + (over ? '<span style="color:#ff453a">' + Math.round(Math.abs(diff)) + ' over</span>' : '<span>' + Math.round(diff) + ' left</span>') + ' · ' + sublabel + '</div>' +
+      '<div class="starget">' + (over ? '<span style="color:var(--over)">' + Math.round(Math.abs(diff)) + ' over</span>' : '<span>' + Math.round(diff) + ' left</span>') + ' · ' + sublabel + '</div>' +
       '<div class="sbar"><i style="width:' + pc + '%"></i></div>' +
     '</div>';
   }

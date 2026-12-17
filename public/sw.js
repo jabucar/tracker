@@ -4,7 +4,7 @@
 // New versions: the page downloads the new files into this cache and reloads
 // (see checkForAppUpdates in js/main.js). Keep FILES in sync with APP_FILES there.
 var CACHE = 'tracker-shell';
-var FILES = ['/macros.html', '/css/app.css', '/js/core.js', '/js/sync.js', '/js/render.js', '/js/gym.js', '/js/sheets.js', '/js/barcode.js', '/js/calendar.js', '/js/auth.js', '/js/profile.js','/js/desktop.js', '/js/guide.js', '/js/main.js', '/favicon.png', '/apple-touch-icon.png'];
+var FILES = ['/macros.html', '/css/app.css', '/js/core.js', '/js/sync.js', '/js/render.js', '/js/gym.js', '/js/sheets.js', '/js/barcode.js', '/js/calendar.js', '/js/auth.js', '/js/profile.js','/js/desktop.js', '/js/guide.js', '/js/main.js', '/favicon.png', '/apple-touch-icon.png', '/img/meals/breakfast.jpg', '/img/meals/lunch.jpg', '/img/meals/dinner.jpg', '/img/meals/snack.jpg'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

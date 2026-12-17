@@ -237,14 +237,14 @@ function openExerciseChart(k){
   var dotsSvg = coords.map(function(c, i){
     var isLast = i === coords.length - 1;
     return '<g>' +
-      '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (isLast ? 6 : 4) + '" fill="' + (isLast ? '#ffffff' : 'var(--acc)') + '" stroke="#000000" stroke-width="2"/>' +
-      '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 8).toFixed(1) + '" font-size="9" font-weight="700" fill="' + (isLast ? '#ffffff' : 'var(--acc)') + '" text-anchor="middle">' + c.p.w + '</text>' +
-      '<text x="' + c.x.toFixed(1) + '" y="' + (svgH - 8) + '" font-size="9" fill="rgba(255,255,255,0.45)" text-anchor="middle">' + c.p.label + '</text>' +
+      '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (isLast ? 6 : 4) + '" fill="' + (isLast ? 'var(--fg)' : 'var(--acc)') + '" stroke="var(--card)" stroke-width="2"/>' +
+      '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 8).toFixed(1) + '" font-size="9" font-weight="700" fill="' + (isLast ? 'var(--fg)' : 'var(--acc)') + '" text-anchor="middle">' + c.p.w + '</text>' +
+      '<text x="' + c.x.toFixed(1) + '" y="' + (svgH - 8) + '" font-size="9" fill="rgba(20,20,20,0.45)" text-anchor="middle">' + c.p.label + '</text>' +
     '</g>';
   }).join('');
 
   var svgHtml = '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;height:auto;overflow:visible">' +
-    '<line x1="' + padLeft + '" y1="' + (padTop + plotH) + '" x2="' + (svgW - padRight) + '" y2="' + (padTop + plotH) + '" stroke="#2c2c2e" stroke-width="1"/>' +
+    '<line x1="' + padLeft + '" y1="' + (padTop + plotH) + '" x2="' + (svgW - padRight) + '" y2="' + (padTop + plotH) + '" stroke="var(--pill)" stroke-width="1"/>' +
     '<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="' + polyStr + '"/>' +
     dotsSvg +
   '</svg>';
@@ -253,10 +253,10 @@ function openExerciseChart(k){
   var sheetHtml = '<div class="sheet" id="sh" style="max-height:85vh;overflow-y:auto">' +
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">' +
       '<div>' +
-        '<div id="gx-name" style="font-size:18px;font-weight:800;color:#ffffff;line-height:1.2">' + esc(name) + '</div>' +
+        '<div id="gx-name" style="font-size:18px;font-weight:800;color:var(--fg);line-height:1.2">' + esc(name) + '</div>' +
         '<div id="gx-reps" style="font-size:12px;color:var(--mut);margin-top:2px">' + esc(reps) + '</div>' +
       '</div>' +
-      '<button onclick="closeSheet()" style="background:#2c2c2e;border:0;color:#fff;border-radius:50%;width:28px;height:28px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>' +
+      '<button onclick="closeSheet()" style="background:var(--pill);border:0;color:var(--fg);border-radius:50%;width:28px;height:28px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>' +
     '</div>' +
     '<div class="gx-ed">' +
       '<div class="gx-row"><span>Weight</span><div class="gx-ctl">' +
@@ -278,10 +278,10 @@ function openExerciseChart(k){
       '<div class="gx-hint">Reps can be a number, a range like 8-12, or "failure".</div>' +
       '<div class="gx-row"><span>Name</span><input type="text" class="gx-namein" value="' + qa(name) + '" oninput="gymRename(\'' + kq + '\',this.value)"></div>' +
     '</div>' +
-    '<div style="background:#1c1c1e;border-radius:14px;padding:14px 12px;margin-bottom:16px">' +
+    '<div style="background:var(--card);border-radius:14px;padding:14px 12px;margin-bottom:16px">' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px">' +
         '<span style="font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:0.5px">Weight Progression (' + spanWeeks + ' wks)</span>' +
-        '<span style="font-size:22px;font-weight:800;color:var(--acc);display:flex;align-items:center;gap:6px">' + syncMark('gym:' + k) + currentW + ' <small style="font-size:13px;font-weight:600;color:#ffffff">kg</small></span>' +
+        '<span style="font-size:22px;font-weight:800;color:var(--acc);display:flex;align-items:center;gap:6px">' + syncMark('gym:' + k) + currentW + ' <small style="font-size:13px;font-weight:600;color:var(--fg)">kg</small></span>' +
       '</div>' +
       svgHtml +
     '</div>' +
@@ -321,7 +321,7 @@ function gymSeries(k, cur, n) {
 /** "+5 kg / 4 wk" label coloured green (up) or orange (down). */
 function gymChangeHtml(ch) {
   if (!ch) return '';
-  return '<span style="color:' + (ch > 0 ? 'var(--acc)' : '#ff9f0a') + ';font-weight:700">' + (ch > 0 ? '+' : '−') + Math.abs(ch) + ' kg in 4 wk</span>';
+  return '<span style="color:' + (ch > 0 ? 'var(--acc)' : 'var(--warn)') + ';font-weight:700">' + (ch > 0 ? '+' : '−') + Math.abs(ch) + ' kg in 4 wk</span>';
 }
 
 /* =====================================================================
@@ -405,7 +405,7 @@ function openGymAdd() {
   S.sheet = { mode: 'gym_add' };
   var h = '<div class="sheet" id="sh">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><div style="font-size:18px;font-weight:800">Add exercise</div>' +
-    '<button onclick="closeSheet()" style="background:#2c2c2e;border:0;color:#fff;border-radius:50%;width:28px;height:28px;font-size:14px;cursor:pointer">✕</button></div>' +
+    '<button onclick="closeSheet()" style="background:var(--pill);border:0;color:var(--fg);border-radius:50%;width:28px;height:28px;font-size:14px;cursor:pointer">✕</button></div>' +
     '<div class="gx-ed">' +
       '<div class="gx-row"><span>Name</span><input type="text" class="gx-namein" id="ga-n" placeholder="e.g. Cable row" onkeydown="if(event.key===\'Enter\')gymAddSave()"></div>' +
       '<div class="gx-row"><span>Sets</span><div class="gx-ctl"><button onclick="gaStep(\'ga-s\',-1)">−</button><b id="ga-s">2</b><button onclick="gaStep(\'ga-s\',1)">+</button></div></div>' +
@@ -523,7 +523,7 @@ function gymLogToday(btn) {
   if (!btn) { render(); return; }
   btn.classList.add('go');
   btn.querySelector('.glog-lbl').innerHTML = '<span class="glog-ck">' + GLOG_CHECK + '</span>Nice work!';
-  var cols = ['#0a84ff', '#64d2ff', '#30d158', '#ffffff', '#5e5ce6'];
+  var cols = ['var(--acc)', 'var(--c)', 'var(--p)', 'var(--f)', 'var(--mut)'];
   for (var i = 0; i < 18; i++) {
     var p = document.createElement('i'), a = (i / 18) * Math.PI * 2 + Math.random() * 0.3, d = 60 + Math.random() * 70;
     p.className = 'glog-p';

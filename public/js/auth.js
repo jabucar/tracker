@@ -153,7 +153,7 @@ async function trustCurrentDevice(){
  */
 function updatePasscodeDots(){
   var box=document.getElementById('passcode-dots'), n=pcLen();
-  if(box.children.length!==n){ var h=''; for(var i=0;i<n;i++) h+='<div style="width:14px;height:14px;border-radius:50%;background:#3a3a3c"></div>'; box.innerHTML=h; }
+  if(box.children.length!==n){ var h=''; for(var i=0;i<n;i++) h+='<div style="width:14px;height:14px;border-radius:50%;background:var(--pill2)"></div>'; box.innerHTML=h; }
   var dots=box.querySelectorAll('div');
-  dots.forEach(function(dot,i){ dot.style.background = i<passcodeInput.length ? '#fff' : '#3a3a3c'; });
+  dots.forEach(function(dot,i){ dot.style.background = i<passcodeInput.length ? 'var(--fg)' : 'var(--pill2)'; });
 }

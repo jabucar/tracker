@@ -38,7 +38,7 @@ function bcHtml(){
     h+='<div class="rs fx" style="margin-top:0"><div style="font-size:18px;font-weight:700">'+esc(p.name)+'</div>'+
       '<div class="sub" style="margin:4px 0 0">'+esc([p.brand,p.qty].filter(Boolean).join(' · '))+'</div>'+
       '<div class="sub" style="margin:6px 0 0">Per 100 g: '+r(p.per.k)+' kcal · P '+p.per.p+' · C '+p.per.c+' · F '+p.per.f+'</div>'+
-      (p.missing?'<div class="foot" style="color:#ff9f0a;text-align:left;font-size:13px">This product has no nutrition data in Open Food Facts. Use AI scan on the label instead.</div>':'')+
+      (p.missing?'<div class="foot" style="color:var(--warn);text-align:left;font-size:13px">This product has no nutrition data in Open Food Facts. Use AI scan on the label instead.</div>':'')+
       '<label>How much did you eat (g)</label><input type="number" inputmode="decimal" id="bcg" value="'+qa(b.grams)+'" oninput="bcGrams(this.value)">'+
       (p.serving?'<div class="chips"><button onclick="bcSetGrams('+p.serving+')">1 serving ('+p.serving+' g)</button><button onclick="bcSetGrams(100)">100 g</button></div>':'')+
       '<div id="bct">'+bcTotHtml(t)+'</div>'+
@@ -58,7 +58,7 @@ function bcHtml(){
       '<button class="btn g2" onclick="document.getElementById(\'bcf\').click()">Photo of a barcode</button><input type="file" id="bcf" accept="image/*" hidden onchange="bcPhoto(this)">'+
       '<label>Or type the barcode</label><div style="display:flex;gap:8px"><input type="text" inputmode="numeric" id="bcm" placeholder="e.g. 3850102123456" value="'+qa(b.manual)+'" oninput="S.bc.manual=this.value" onkeydown="if(event.key===\'Enter\')bcManual()"><button class="add" style="flex:none;padding:0 18px" onclick="bcManual()">Find</button></div>';
   }
-  if(b.err)h+='<div class="foot" style="color:#ff453a;font-size:14px">'+esc(b.err)+'</div>';
+  if(b.err)h+='<div class="foot" style="color:var(--over);font-size:14px">'+esc(b.err)+'</div>';
   if(b.nf&&!b.stream&&!b.busy)h+='<button class="btn g2" onclick="S.bc.nf=false;S.bc.err=\'\';setMode(\'scan\')">Scan the label with AI</button>';
   if(!b.stream&&!b.busy){
     var rec=bcRecent();

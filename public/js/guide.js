@@ -184,7 +184,7 @@ function deskPlate(d){
   var hand = HAND.map(function(h, i){ return '<button class="dk-btn hp" onclick="handAdd(' + i + ',\'' + dq + '\')" title="Adds about ' + h.c + ' kcal">' + h.b + '<small>' + h.s + '</small></button>'; }).join('');
   return dkCard('Plate &amp; fibre' + syncMark('plate'), '<span class="dk-mut">protein + carbs + veg + fat</span>',
     '<div class="pl-parts">' + parts + '</div>' +
-    (l.length ? '<div class="dk-foot" style="margin:2px 0 10px">' + (miss.length ? 'Still missing today: <b style="color:#fff">' + miss.join(', ') + '</b>.' : '✅ Every part of the plate is covered.') + '</div>' + '<div class="pl-list">' + rows + '</div>' +
+    (l.length ? '<div class="dk-foot" style="margin:2px 0 10px">' + (miss.length ? 'Still missing today: <b style="color:var(--fg)">' + miss.join(', ') + '</b>.' : '✅ Every part of the plate is covered.') + '</div>' + '<div class="pl-list">' + rows + '</div>' +
       '<div class="dk-foot" style="margin-top:6px">Parts are guessed from the macros and name. Click a letter to fix it.</div>'
       : '<div class="dk-foot" style="margin:2px 0 10px">Log a meal to see which parts of the plate it covers.</div>') +
     '<div class="fi-row"><span class="dk-k">Fibre</span><b>' + r(fi) + '<small> / 25–35 g</small></b></div><div class="wt-bar fi"><i style="width:' + fpc + '%"></i><em style="left:' + (25 / 35 * 100).toFixed(1) + '%"></em></div>' +
@@ -282,7 +282,7 @@ function photoOpen(id){
   $('modal').innerHTML = '<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet ph-sheet" id="sh">' +
     '<div class="ph-cmp">' + (cmp ? '<figure><img src="' + first.img + '"><figcaption>' + dkShort(first.d) + ' · first</figcaption></figure>' : '') +
     '<figure><img src="' + p.img + '"><figcaption>' + dkShort(p.d) + '</figcaption></figure></div>' +
-    '<button class="btn g2" onclick="photoDel(\'' + p.id + '\')" style="color:#ff453a">Delete photo</button><button class="btn" style="margin-top:8px" onclick="closeSheet()">Close</button></div></div>';
+    '<button class="btn g2" onclick="photoDel(\'' + p.id + '\')" style="color:var(--over)">Delete photo</button><button class="btn" style="margin-top:8px" onclick="closeSheet()">Close</button></div></div>';
   S.sheet = 'photo';
 }
 function deskBody(){
@@ -293,7 +293,7 @@ function deskBody(){
   }
   var waist = '<div class="bd-w"><div><div class="dk-k">Waist</div><div class="wt-big">' + (last ? pfFmt(last.cm) + '<small> cm</small>' : '—') + '</div><div class="dk-mut">' +
     (last ? (wl.length > 1 ? dkDelta(last.cm - first.cm, ' cm since ' + dkShort(first.d), false).replace(/(\d)( cm)/, '$1$2') : 'measured ' + pfRel(last.d)) : 'measure at the belly button, relaxed') + '</div></div>' + spark + '</div>' +
-    '<div class="sh-add" style="margin-top:10px"><input id="waist-in" type="number" step="0.5" inputmode="decimal" placeholder="Today\'s waist (cm)" onkeydown="if(event.key===\'Enter\')waistLog()"><button class="dk-btn pri" onclick="waistLog()">Save</button></div><div id="waist-msg" class="dk-foot" style="margin:4px 0 0;color:#ff9f0a"></div>' +
+    '<div class="sh-add" style="margin-top:10px"><input id="waist-in" type="number" step="0.5" inputmode="decimal" placeholder="Today\'s waist (cm)" onkeydown="if(event.key===\'Enter\')waistLog()"><button class="dk-btn pri" onclick="waistLog()">Save</button></div><div id="waist-msg" class="dk-foot" style="margin:4px 0 0;color:var(--warn)"></div>' +
     (wl.length ? '<div class="bd-hist">' + wl.slice(-4).reverse().map(function(x){ return '<span>' + dkShort(x.d) + ' <b>' + pfFmt(x.cm) + '</b><button onclick="waistDel(\'' + x.d + '\')" title="Remove">✕</button></span>'; }).join('') + '</div>' : '');
   var pl = photoList(), ph = '';
   if (!photosLoaded) { loadPhotos(); ph = '<div class="dk-foot">Loading photos…</div>'; }

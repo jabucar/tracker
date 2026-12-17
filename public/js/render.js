@@ -139,7 +139,7 @@ function toggleBurnedCal() {
 
 // SUMMARY / DAILY CARD
 /** Generates the daily summary card for a given date.
- * Renders the hero section with animated rings (calories eaten vs burned vs net),
+ * Renders the hero readout (calories left or net, switchable; v1.36 replaced the rings),
  * macro progress bars (protein/carbs/fat), and the logged meals list.
  *
  * @param {string} date - YYYY-MM-DD date string to summarize
@@ -155,45 +155,53 @@ function toggleBurnedCal() {
  *   effCal = includeBurned ? max(0, eaten - burned) : eaten
  *   left = goal - effCal   (negative = over goal)
  */
+/* v1.36 meal photo cards: the photo depends only on the meal's place in the day
+ * (1st breakfast, 2nd lunch, 3rd dinner, then snacks), so it is always the same. */
+var MEAL_SLOTS = [['Breakfast', 'breakfast'], ['Lunch', 'lunch'], ['Dinner', 'dinner'], ['Snack', 'snack']];
+function mealSlot(i) { return MEAL_SLOTS[Math.min(i, 3)]; }
+function mealImg(i) { return '/img/meals/' + mealSlot(i)[1] + '.jpg'; }
+function mealTilesHtml(list, date) {
+  var h = list.map(function (e, i) {
+    var sl = mealSlot(i);
+    return '<article class="meal"><img src="' + mealImg(i) + '" alt="" loading="lazy"><span class="meal-tag glass">' + sl[0] + '</span>' +
+      '<button class="meal-x glass" onclick="delEntry(\'' + date + '\',' + i + ')" aria-label="Remove ' + qa(e.n) + '">✕</button>' +
+      '<div class="meal-b"><div class="meal-n">' + esc(e.n) + (e.id ? syncMark('e:' + e.id) : '') + '</div><div class="meal-m">P ' + e.p + ', C ' + e.cb + ', F ' + e.f + '</div><div class="meal-k">' + r(e.c) + ' kcal</div></div></article>';
+  }).join('');
+  if (date <= today()) {
+    var n = list.length, sl = mealSlot(n), left = r(S.goals.c - tot(list).c);
+    h += '<article class="meal meal-add' + (n % 2 ? '' : ' wide') + '"><img src="' + mealImg(n) + '" alt="" loading="lazy"><div class="meal-veil"></div><span class="meal-tag glass dark">' + sl[0] + '</span>' +
+      '<button class="meal-cta glass dark" onclick="openSheet()"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add ' + sl[0].toLowerCase() + (left > 0 && n % 2 === 0 ? ', about ' + left + ' kcal fits' : '') + '</button></article>';
+  } else if (!list.length) h = '<div class="empty">Nothing logged yet</div>';
+  return '<div class="meals">' + h + '</div>';
+}
+
 function summary(date){
   var list=dayList(date),t=tot(list),g=S.goals,burned=getBurned(date);
   var isCalNet = (S.tab === 'cal' && S.includeBurned);
   var effCal = isCalNet ? Math.max(0, t.c - burned) : t.c;
-  var left=g.c-effCal,C=439.8,over=left<0,pc=Math.min(100,effCal/g.c*100),k='r'+(bi++);
-  var st=S.pw[k]!=null?S.pw[k]:C;
-  var ringSvg='<svg class="ring" viewBox="0 0 176 176"><circle class="rt" cx="88" cy="88" r="70"/><circle class="rp" data-k="'+k+'" data-o="'+(C*(1-pc/100))+'" cx="88" cy="88" r="70" transform="rotate(-90 88 88)" stroke-dasharray="'+C+'" style="stroke-dashoffset:'+st+';stroke:'+(over?'#ff453a':'var(--acc)')+'"/></svg>';
-  function mc(n,v,goal,col){return '<div class="mc"><div class="n"><i style="background:'+col+'"></i>'+n+'</div><div class="v">'+r(v)+'<small> / '+goal+'g</small></div>'+barI(Math.min(100,goal?v/goal*100:0),col)+'</div>'}
-  var burnedGoal = 600; // Apple Fitness standard active kcal target
-  var bPc = Math.min(100, burned ? (burned / burnedGoal * 100) : 0);
-  var bk = 'rb' + (bi++);
-  var bst = S.pw[bk] != null ? S.pw[bk] : C;
-  var burnedSvg = '<svg class="ring" viewBox="0 0 176 176"><circle class="rt" cx="88" cy="88" r="70"/><circle class="rp" data-k="'+bk+'" data-o="'+(C*(1-bPc/100))+'" cx="88" cy="88" r="70" transform="rotate(-90 88 88)" stroke-dasharray="'+C+'" style="stroke-dashoffset:'+bst+';stroke:#fa114f"/></svg>';
-
-  var netCalories = r(t.c - burned);
+  var left=g.c-effCal,over=left<0,pc=Math.min(100,effCal/g.c*100);
+  var netCalories = r(t.c - burned), netOver = netCalories > g.c;
   var netPc = Math.min(100, g.c ? (Math.max(0, netCalories) / g.c * 100) : 0);
-  var mk = 'rm' + (bi++);
-  var mst = S.pw[mk] != null ? S.pw[mk] : C;
-  var netOver = netCalories > g.c;
-  var mergedSvg = '<svg class="ring" viewBox="0 0 176 176"><circle class="rt" cx="88" cy="88" r="70"/><circle class="rp" data-k="'+mk+'" data-o="'+(C*(1-netPc/100))+'" cx="88" cy="88" r="70" transform="rotate(-90 88 88)" stroke-dasharray="'+C+'" style="stroke-dashoffset:'+mst+';stroke:'+(netOver?'#ff453a':'var(--acc)')+'"/></svg>';
-
-  var ringsHtml = '<div class="rings-stage'+(S.ringsMerged?' is-merged':'')+'" id="rings-stage">'+
-    '<div class="ring-split-box">'+
-      '<div class="ring-split-left"><div class="ringw" style="width:130px;height:130px;margin:0">'+ringSvg+'<div class="rc"><div class="big" style="font-size:30px">'+r(Math.abs(left))+'</div><div class="lb" style="font-size:10px">kcal '+(over?'over':'left')+'</div></div></div></div>'+
-      '<button class="ring-plus-btn" onclick="toggleRingsMerge(event)" title="Merge rings" aria-label="Merge eaten and burned calories"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>'+
-      '<div class="ring-split-right"><div class="ringw" style="width:130px;height:130px;margin:0">'+burnedSvg+'<div class="rc"><div class="big" style="font-size:30px;color:#fa114f">'+r(burned)+'</div><div class="lb" style="font-size:10px;color:#fa114f">kcal spent</div></div></div></div>'+
-    '</div>'+
-    '<div class="ring-merged-box" onclick="toggleRingsMerge(event)" title="Tap to split rings">'+
-      '<div class="ringw" style="width:150px;height:150px;margin:0">'+mergedSvg+'<div class="rc"><div class="big" style="font-size:34px;color:'+(netOver?'#ff453a':'var(--acc)')+'">'+(netCalories>0?'+':'')+netCalories+'</div><div class="lb" style="font-size:10px;letter-spacing:0.5px">NET KCAL</div><div style="font-size:11px;color:var(--mut);margin-top:2px;font-weight:600">'+r(t.c)+' in − '+r(burned)+' out</div><div style="font-size:9px;color:rgba(255,255,255,0.45);margin-top:4px;font-weight:600">Tap to split ⤢</div></div></div>'+
-    '</div>'+
+  // v1.36: arc gauge in place of the rings. Tapping it switches "left" and "net"
+  // (same setting as the old ring merge: S.ringsMerged, toggleRingsMerge, #rings-stage).
+  function arc(p, col){ return '<svg viewBox="0 0 300 168" aria-hidden="true"><path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--pill)" stroke-width="20" stroke-linecap="round"/>' + (p > 0 ? '<path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="' + col + '" stroke-width="20" stroke-linecap="round" pathLength="100" stroke-dasharray="' + Math.max(0.5, p).toFixed(1) + ' 100"/>' : '') + '</svg>'; }
+  var grad = '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="arcg" x1="0" x2="1"><stop offset="0" stop-color="#8f95ff"/><stop offset="1" stop-color="#5a63f2"/></linearGradient></defs></svg>';
+  var ringsHtml = '<div class="rings-stage'+(S.ringsMerged?' is-merged':'')+'" id="rings-stage" onclick="toggleRingsMerge(event)" title="Tap to switch between calories left and net">'+grad+
+    '<div class="gauge g-left">'+arc(pc, over?'var(--over)':'url(#arcg)')+'<div class="g-read"><div class="g-num"'+(over?' style="color:var(--over)"':'')+'>'+nf0(Math.abs(left))+'</div><div class="g-lbl">kcal '+(over?'over':'left')+' of '+nf0(g.c)+'</div></div></div>'+
+    '<div class="gauge g-net">'+arc(netPc, netOver?'var(--over)':'var(--c)')+'<div class="g-read"><div class="g-num">'+(netCalories>0?'+':'')+nf0(netCalories)+'</div><div class="g-lbl">net kcal, '+nf0(t.c)+' in, '+nf0(burned)+' out</div></div></div>'+
   '</div>';
-
-  var netCalories = r(t.c - burned);
+  var nMeals = list.length;
+  var sentence = nMeals ? 'You\'ve logged <b>'+nMeals+' meal'+(nMeals===1?'':'s')+'</b> and <b>'+r(t.p)+' g of protein</b>.'+(over?' You\'re over today\'s goal.':'') : 'Nothing logged yet. Add your first meal to start the day.';
+  function mc(n,v,goal,col){var p=Math.min(100,goal?v/goal*100:0),lf=r(goal-v);return '<div class="mc"><div class="mc-k" style="color:'+col+'">'+n+'</div><div class="mring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" stroke="var(--pill)" stroke-width="8"/>'+(p>0?'<circle cx="38" cy="38" r="32" fill="none" stroke="'+col+'" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="'+p.toFixed(1)+' 100" transform="rotate(-90 38 38)"/>':'')+'</svg><div class="mring-v"><b>'+r(v)+'</b><small>/'+goal+' g</small></div></div><div class="mc-l">'+(lf>=0?lf+' g left':(-lf)+' g over')+'</div></div>'}
   return '<div class="card hero">'+ringsHtml+
-    '<div class="eg" style="gap:20px;font-size:12px;margin-bottom:14px"><span>Eaten <b>'+r(t.c)+'</b></span><span>Burned <b style="color:#fa114f">'+r(burned)+'</b></span><span>Net <b style="color:'+(netCalories<=g.c?'var(--acc)':'#ff453a')+'">'+netCalories+'</b></span><span>Goal <b>'+g.c+'</b></span></div>'+
-    '<div class="macros">'+mc('Protein',t.p,g.p,'var(--p)')+mc('Carbs',t.cb,g.cb,'var(--c)')+mc('Fat',t.f,g.f,'var(--f)')+'</div></div>'+
-
-    '<div class="sec">Meals</div><div class="card list">'+entryHtml(list,date)+'</div>'+burnListHtml(date);
+    '<p class="g-sent">'+sentence+'</p>'+
+    '<div class="eg"><span><b>'+nf0(t.c)+'</b>eaten</span><span class="eg-b"><b>'+nf0(burned)+'</b>burned</span><span><b>'+nf0(netCalories)+'</b>net</span></div></div>'+
+    '<div class="sec">Meals<span class="sec-r">'+(nMeals?nMeals+' logged':'')+'</span></div>'+mealTilesHtml(list,date)+
+    '<div class="card macros-card"><div class="card-h">Macros</div><div class="macros">'+mc('Protein',t.p,g.p,'var(--p)')+mc('Carbs',t.cb,g.cb,'var(--c)')+mc('Fat',t.f,g.f,'var(--f)')+'</div></div>'+
+    burnListHtml(date);
 }
+/** Whole number with thousands separators (1,230). */
+function nf0(n){ return Math.round(n || 0).toLocaleString('en-GB'); }
 // RENDER
 /** Main render function — single source of truth for building the UI from state S.
  * Constructs the entire app shell (Today / Calendar / Gym tabs) as HTML string,
@@ -214,13 +222,13 @@ function render(){
   bi=0;var h='';
   if(S.tab==='today'){
     var g=S.goals;
-    h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
+    h='<h1>Today</h1><div class="sub">'+fmtDate(today())+'</div>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g'+syncMark('goals')+'</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
     h+=goodDayHtml(today());
     h+=weekStripHtml();
     h+='<div class="today-version">Tracker ' + CURRENT_VERSION + (window.innerWidth>=700||viewPref()==='mobile'?' · <a href="#" onclick="setView(\'desk\');return false">Desktop layout</a>':'') + '</div>';
-    h+='<button class="fab" onclick="openSheet()" aria-label="Add meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>';
+    // v1.36: the Add meal button lives in the glass dock (macros.html), on every tab.
   }else if(S.tab==='gym'){
     h=gymTabHtml();
   }else{
@@ -256,13 +264,13 @@ function weekStripHtml(){
   for(var i=0;i<7;i++){
     var d=pfAddDays(mon,i),l=dayList(d),c=l.length?tot(l).c:0,fut=d>td;
     if(l.length&&d!==td){sum+=c;n++}
-    var pc=Math.min(100,g?c/g*100:0),col=c>g*1.1?'#ff9f0a':'var(--acc)';
+    var pc=Math.min(100,g?c/g*100:0),col=c>g*1.1?'var(--warn)':'var(--acc)';
     cols+='<button class="wk-d'+(d===td?' td':'')+(fut?' fut':'')+(S.gymLog&&S.gymLog[d]?' gl':'')+(isGoodDay(d)?' gd':'')+'" onclick="openCalDay(\''+d+'\')"><div class="wk-v">'+(l.length?(c>=1000?(Math.round(c/100)/10)+'k':r(c)):'')+'</div><div class="wk-b"><i style="height:'+pc+'%;background:'+col+'"></i></div><div class="wk-n">'+names[i]+'</div></button>';
   }
   var avg=n?r(sum/n):null;
   return '<div class="sec">This week</div><div class="card wk">'+
-    '<div class="wk-h"><span>'+(avg==null?'No finished days logged yet':'Avg <b>'+avg+'</b> kcal/day')+'</span>'+(avg==null?'':'<span style="color:'+(avg>g*1.1?'#ff9f0a':avg<g*0.9?'var(--mut)':'var(--acc)')+'">'+(avg>g?'+':'')+(avg-g)+' vs goal</span>')+'</div>'+
-    '<div class="wk-row">'+cols+'</div><div class="wk-f">Bar full = daily goal · <span class="gl-txt">blue outline = workout logged</span> · <span class="gd-txt">gold dot = good day</span> · tap a day to open it</div></div>';
+    '<div class="wk-h"><span>'+(avg==null?'No finished days logged yet':'Avg <b>'+avg+'</b> kcal/day')+'</span>'+(avg==null?'':'<span style="color:'+(avg>g*1.1?'var(--warn)':avg<g*0.9?'var(--mut)':'var(--acc)')+'">'+(avg>g?'+':'')+(avg-g)+' vs goal</span>')+'</div>'+
+    '<div class="wk-row">'+cols+'</div><div class="wk-f">Bar full = daily goal · <span class="gl-txt">outline = workout logged</span> · <span class="gd-txt">gold dot = good day</span> · tap a day to open it</div></div>';
 }
 /** Opens the Calendar tab on a given day. */
 async function openCalDay(d){S.tab='cal';S.view=d;S.cal=d.slice(0,7);if(!S.months[S.cal])await loadMonth(S.cal);syncTabs();render();window.scrollTo(0,0)}

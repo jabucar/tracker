@@ -23,7 +23,7 @@ window.addEventListener('scroll',function(){$('topbar').classList.toggle('on',wi
  * tag to <head> so iOS can use it when the user adds the app to their home screen.
  * Wrapped in try/catch so canvas failures don't break app startup.
  */
-function makeIcon(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#5be584');g.addColorStop(1,'#1fa64a');x.fillStyle=g;x.fillRect(0,0,180,180);x.lineWidth=16;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(90,90,44,0,7);x.stroke();x.strokeStyle='#fff';x.beginPath();x.arc(90,90,44,-Math.PI/2,Math.PI*0.9);x.stroke();var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}}
+function makeIcon(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#3d8bff');g.addColorStop(1,'#0a66f0');x.fillStyle=g;x.fillRect(0,0,180,180);x.lineWidth=16;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(90,90,44,0,7);x.stroke();x.strokeStyle='#fff';x.beginPath();x.arc(90,90,44,-Math.PI/2,Math.PI*0.9);x.stroke();var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}}
 makeIcon();
 
 /** Daily refresh: at midnight, reset the current date view and reload data.
@@ -53,7 +53,7 @@ document.addEventListener('visibilitychange',function(){
  * When it changes, the new files are downloaded into the cache first and the page
  * reloads only once they are all in, so a bad connection can't leave a broken mix.
  * ------------------------------------------------------------------------- */
-var APP_FILES = ['/macros.html','/css/app.css','/js/core.js','/js/sync.js','/js/render.js','/js/gym.js','/js/sheets.js','/js/barcode.js','/js/calendar.js','/js/auth.js','/js/profile.js','/js/desktop.js','/js/guide.js','/js/main.js','/favicon.png','/apple-touch-icon.png'];
+var APP_FILES = ['/macros.html','/css/app.css','/js/core.js','/js/sync.js','/js/render.js','/js/gym.js','/js/sheets.js','/js/barcode.js','/js/calendar.js','/js/auth.js','/js/profile.js','/js/desktop.js','/js/guide.js','/js/main.js','/favicon.png','/apple-touch-icon.png','/img/meals/breakfast.jpg','/img/meals/lunch.jpg','/img/meals/dinner.jpg','/img/meals/snack.jpg'];
 var APP_CACHE = 'tracker-shell';
 var updating = false;
 
