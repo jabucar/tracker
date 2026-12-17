@@ -171,7 +171,9 @@ function mealTilesHtml(list, date) {
     var g = groups[c[0]], kc = g.reduce(function (a, x) { return a + (x[0].c || 0); }, 0);
     var rows = g.map(function (x) {
       var e = x[0];
-      return '<div class="mrow"><div class="mrow-t"><div class="meal-n">' + esc(e.n) + (e.id ? syncMark('e:' + e.id) : '') + '</div><div class="meal-m">' + r(e.c) + ' kcal, P ' + e.p + ' C ' + e.cb + ' F ' + e.f + '</div></div>' +
+      // v1.41: tap a meal to edit it (any day, phone and desktop).
+      return '<div class="mrow"><button class="mrow-t" onclick="openEditEntry(\'' + date + '\',' + x[1] + ')" aria-label="Edit ' + qa(e.n) + '"><div class="meal-n">' + esc(e.n) + (e.id ? syncMark('e:' + e.id) : '') + '</div><div class="meal-m">' + r(e.c) + ' kcal, P ' + e.p + ' C ' + e.cb + ' F ' + e.f + '</div></button>' +
+        '<button class="mrow-e" onclick="openEditEntry(\'' + date + '\',' + x[1] + ')" aria-label="Edit ' + qa(e.n) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>' +
         '<button class="mrow-x" onclick="delEntry(\'' + date + '\',' + x[1] + ')" aria-label="Remove ' + qa(e.n) + '">✕</button></div>';
     }).join('');
     return '<article class="meal' + (g.length ? '' : ' is-empty') + '"><div class="meal-ph"><img src="/img/meals/' + c[2] + '.jpg" alt="" loading="lazy">' +
@@ -234,6 +236,7 @@ function render(){
     h='<h1>Today</h1><div class="sub">'+fmtDate(today())+'</div>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g'+syncMark('goals')+'</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
+    h+=waterHtml(today());
     h+=goodDayHtml(today());
     h+=weekStripHtml();
     h+='<div class="today-version">Tracker ' + CURRENT_VERSION + (window.innerWidth>=700||viewPref()==='mobile'?' · <a href="#" onclick="setView(\'desk\');return false">Desktop layout</a>':'') + '</div>';
@@ -257,7 +260,7 @@ function render(){
     h+='</div><div class="cal-legend"><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div></div>';
     h+=calorieChartHtml();
     h+=statsHtml();
-    h+='<div class="sec" style="margin-top:6px">'+fmtDate(S.view)+'</div>'+summary(S.view)+goodDayHtml(S.view);
+    h+='<div class="sec" style="margin-top:6px">'+fmtDate(S.view)+'</div>'+summary(S.view)+waterHtml(S.view)+goodDayHtml(S.view);
   }
   $('app').innerHTML=h;syncTabs();
   void $('app').offsetWidth;
