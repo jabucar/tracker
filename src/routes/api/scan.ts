@@ -4,7 +4,9 @@ import { FOOD_LIST_FOR_PROMPT, foodById, foodByName, type Per100 } from "@/lib/f
 
 // AI meal scan.
 //
-// POST /api/scan { mode: "meal", text?, image? }  (what the app uses)
+// POST /api/scan { mode: "meal", text?, images?: string[], image? }  (what the app uses)
+//   images are data URLs, numbered "Photo 1", "Photo 2", ... in order so the user's text
+//   can refer to them ("photo 2 is the sauce").
 //   The model only lists the foods it sees and how many grams of each, picking an id
 //   from our own nutrition table (src/lib/foods.server.ts). Calories and macros are then
 //   computed here from that table (or from a nutrition label in the photo, or USDA
@@ -35,7 +37,7 @@ function models(): string[] {
   return env.length ? env : DEFAULT_MODELS;
 }
 
-type Ask = { prompt: string; image: string | null; system?: string; schema?: unknown };
+type Ask = { prompt: string; images: string[]; system?: string; schema?: unknown };
 class AiError extends Error {
   constructor(
     message: string,
@@ -59,10 +61,12 @@ function parseJson(raw: string): any {
 
 async function askGemini(key: string, a: Ask): Promise<any> {
   const parts: Array<Record<string, unknown>> = [];
-  if (a.image) {
-    const m = a.image.match(/^data:([^;]+);base64,(.+)$/);
-    if (m) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
-  }
+  a.images.forEach((img, i) => {
+    const m = img.match(/^data:([^;]+);base64,(.+)$/);
+    if (!m) return;
+    if (a.images.length > 1) parts.push({ text: `Photo ${i + 1}:` });
+    parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
+  });
   parts.push({ text: a.prompt });
 
   let lastErr = "";
@@ -144,8 +148,12 @@ async function askOpenAiStyle(
   a: Ask,
   jsonMode: boolean,
 ): Promise<any> {
-  const content: any[] = [{ type: "text", text: a.prompt }];
-  if (a.image) content.push({ type: "image_url", image_url: { url: a.image } });
+  const content: any[] = [];
+  a.images.forEach((img, i) => {
+    if (a.images.length > 1) content.push({ type: "text", text: `Photo ${i + 1}:` });
+    content.push({ type: "image_url", image_url: { url: img } });
+  });
+  content.push({ type: "text", text: a.prompt });
   const messages: any[] = [];
   if (a.system) messages.push({ role: "system", content: a.system });
   messages.push({ role: "user", content });
@@ -327,14 +335,17 @@ async function usda(query: string): Promise<Per100 | null> {
   }
 }
 
-async function mealScan(text: string, image: string | null) {
+async function mealScan(text: string, images: string[]) {
+  const n = images.length;
   const prompt =
-    (image
+    (n === 1
       ? "The photo shows the meal (or a food package / nutrition label). "
-      : "There is no photo. ") +
+      : n > 1
+        ? `There are ${n} photos, labelled Photo 1 to Photo ${n} in order. Together they show ONE meal (different angles, parts of the meal, or a package / nutrition label). When the user mentions a photo by number (e.g. "photo 2", "slika 2", "#2", "2nd picture"), use that photo for it. Do not count the same food twice when it appears in several photos. `
+        : "There is no photo. ") +
     (text ? `What the user says about it: ${text}` : "The user gave no extra text.") +
     "\nList the foods and grams as JSON.";
-  const d = await askAi({ prompt, image, system: MEAL_SYSTEM, schema: MEAL_SCHEMA });
+  const d = await askAi({ prompt, images, system: MEAL_SYSTEM, schema: MEAL_SCHEMA });
 
   const raw: any[] = Array.isArray(d?.items) ? d.items.slice(0, 15) : [];
   const items = await Promise.all(
@@ -406,23 +417,22 @@ export const Route = createFileRoute("/api/scan")({
           text?: unknown;
           prompt?: unknown;
           image?: unknown;
+          images?: unknown;
         };
-        const image =
-          typeof body.image === "string" &&
-          body.image.startsWith("data:image/") &&
-          body.image.length < 8_000_000
-            ? body.image
-            : null;
+        const isImg = (v: unknown): v is string =>
+          typeof v === "string" && v.startsWith("data:image/") && v.length < 8_000_000;
+        const list: unknown[] = Array.isArray(body.images) ? body.images : [body.image];
+        const images = list.filter(isImg).slice(0, 5);
         try {
           if (body.mode === "meal") {
             const text = typeof body.text === "string" ? body.text.slice(0, 1000).trim() : "";
-            if (!text && !image)
+            if (!text && !images.length)
               return Response.json({ error: "Add a photo or some text" }, { status: 400 });
-            return Response.json(await mealScan(text, image));
+            return Response.json(await mealScan(text, images));
           }
           const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 4000) : "";
           if (!prompt) return Response.json({ error: "Missing prompt" }, { status: 400 });
-          return Response.json(await askAi({ prompt, image }));
+          return Response.json(await askAi({ prompt, images: images.slice(0, 1) }));
         } catch (e: any) {
           const status = e instanceof AiError ? e.status : 500;
           console.error("scan error:", e?.message);

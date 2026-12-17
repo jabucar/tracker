@@ -18,9 +18,11 @@ var AISample={
     return d;
   },
   /** Meal scan: POST /api/scan {mode:'meal'}; the server answers with foods + grams
-   * and computes nutrition from its food table (see src/routes/api/scan.ts). */
-  meal:async function(text,blob,signal){
-    var body={mode:'meal',text:text||''};if(blob)body.image=await blobToData(blob);
+   * and computes nutrition from its food table (see src/routes/api/scan.ts).
+   * blobs: the photos in order; the server numbers them Photo 1, Photo 2, ... */
+  meal:async function(text,blobs,signal){
+    var body={mode:'meal',text:text||''};blobs=(blobs||[]).filter(Boolean);
+    if(blobs.length)body.images=await Promise.all(blobs.map(blobToData));
     var res;
     try{res=await fetch('/api/scan',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body),signal:signal})}
     catch(e){var er=new Error('x');er.code=e&&e.name==='AbortError'?'cancelled':'net';throw er}

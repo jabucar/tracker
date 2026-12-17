@@ -47,7 +47,7 @@ var S = {
   lim: null,         // Scanner limits (e.g. image support)
   pre: null,         // Pre-filled form data for editing
   scan: {            // AI Scanner state
-    blob: null, url: '', txt: '', busy: false, res: null, err: '', ctl: null
+    imgs: [], txt: '', busy: false, res: null, err: '', ctl: null
   },
   tab: 'today',      // Current active tab
   view: today(),     // Date currently being viewed
