@@ -1593,3 +1593,14 @@ input:focus, textarea:focus { border-color: var(--blue); }
   .tabs button, .pill { width: 78px; }
   .fab { width: 56px; height: 56px; }
 }
+
+/* ---------- v1.38 sliding tab bar ---------- */
+.tabs { touch-action: none; -webkit-user-select: none; user-select: none; }
+.tabs.dragging .pill {
+  transition: none;
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.6));
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(255,255,255,0.7), 0 8px 22px rgba(15,23,42,0.18);
+}
+.tabs.dragging button { transition: color 0.12s; }
+.tabs.dragging button.on { color: var(--fg); }
+.tabs.dragging button.hov { color: var(--blue); }
