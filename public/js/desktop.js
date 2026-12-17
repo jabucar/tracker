@@ -3,7 +3,7 @@
  * ---------------------------------------------------------------------
  * On a computer (wide window + mouse, or a non-phone browser) the app shows
  * everything on one screen instead of the three phone tabs:
- *   left   → the selected day (rings, macros, meals) + month calendar
+ *   left   → the selected day (rings, macros, meals) + month calendar (calendar.js)
  *   middle → KPIs, calorie chart, week-vs-week table, macro split,
  *            weekday pattern, top foods and written insights
  *   right  → weight trend + gym progress (with −/+ steppers)
@@ -182,7 +182,8 @@ function deskCalChart(){
     s += '<g class="dk-bar" onclick="deskPick(\'' + x.d + '\')"><title>' + esc(tip) + '</title><rect x="' + (L + i * cw).toFixed(1) + '" y="' + T + '" width="' + cw.toFixed(1) + '" height="' + (H - T - B) + '" fill="transparent"/>' +
       '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hgt.toFixed(1) + '" rx="' + Math.min(4, bw / 2).toFixed(1) + '" fill="' + col + '"' + (isT ? ' opacity="0.55"' : '') + (sel ? ' stroke="var(--fg)" stroke-width="2"' : '') + '/></g>';
     // rolling 7-day average of logged, finished days
-    if (!isT) { var win = days.slice(Math.max(0, i - 6), i + 1), a = dkAvg(win, 'c'); if (a != null) avgPts.push((cx).toFixed(1) + ',' + Y(a).toFixed(1)); }
+    // v1.42: the window reaches back before the chart's first day, so the first points are real 7-day averages too
+    if (!isT) { var win = []; for (var k = 0; k < 7; k++) win.push(k <= i ? days[i - k] : dkDay(pfAddDays(x.d, -k))); var a = dkAvg(win, 'c'); if (a != null) avgPts.push((cx).toFixed(1) + ',' + Y(a).toFixed(1)); }
     var lab = n <= 14 || (n <= 31 && (n - 1 - i) % 5 === 0) || (n > 31 && /-(01|15)$/.test(x.d));
     if (lab) s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 10) + '" font-size="10" fill="' + (isT ? 'var(--acc)' : 'var(--mut)') + '" font-weight="' + (isT ? 700 : 500) + '" text-anchor="middle">' + (n <= 14 ? new Date(x.d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) + ' ' + (+x.d.slice(8)) : new Date(x.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</text>';
   });
@@ -318,33 +319,11 @@ function deskInsights(){
   return dkCard('Insights', '', '<ul class="dk-ins">' + out.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul>');
 }
 
-/* ---------- Month calendar (heat map) ---------- */
+/* ---------- Month calendar (v1.42: same grid as the phone, calendar.js) ---------- */
 function deskCalendar(){
-  var y = +S.cal.slice(0,4), mo = +S.cal.slice(5,7), first = new Date(y, mo - 1, 1), dim = new Date(y, mo, 0).getDate();
-  var off = (first.getDay() + 6) % 7, td = today(), g = S.goals.c, h = '<div class="cal dk-cal">';
-  ['M','T','W','T','F','S','S'].forEach(function(d){ h += '<div class="h">' + d + '</div>'; });
-  for (var i = 0; i < off; i++) h += '<button class="no" disabled></button>';
-  var logged = 0, sum = 0, onT = 0, burn = 0, gymN = 0;
-  for (var d = 1; d <= dim; d++) {
-    var ds = S.cal + '-' + (d < 10 ? '0' : '') + d, x = dkDay(ds), st = '';
-    if (ds <= td) { burn += x.b; if (getGymBurnForDate(ds) > 0) gymN++; }
-    if (x.n) {
-      logged++; sum += x.c; if (x.c >= g * 0.9 && x.c <= g * 1.1) onT++;
-      var over = x.c > g * 1.1;
-      st = ' style="background:' + (over ? 'rgba(255,79,31,0.55)' : 'color-mix(in srgb,var(--acc) ' + Math.round(22 + 50 * Math.min(1, x.c / g)) + '%,transparent)') + '"';
-    }
-    var gl = S.gymLog && S.gymLog[ds];
-    h += '<button class="' + (ds === td ? 'td ' : '') + (ds === S.view ? 'sel ' : '') + (gl ? 'gl ' : '') + (isGoodDay(ds) ? 'gd' : '') + '"' + st + ' onclick="deskPick(\'' + ds + '\')" title="' + (x.n ? nf(x.c) + ' kcal' : 'nothing logged') + (gl ? ' · workout logged' : '') + '">' + d + '</button>';
-  }
-  h += '</div>';
-  var nav = '<div class="nav"><button onclick="moveMonth(-1)">‹</button><b>' + first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</b><button onclick="moveMonth(1)">›</button></div>';
-  var stats = '<div class="dk-mini">' +
-    '<div><div class="dk-k">Avg/day</div><b>' + (logged ? nf(sum / logged) : '—') + '</b></div>' +
-    '<div><div class="dk-k">Target</div><b>' + onT + '/' + logged + '</b></div>' +
-    '<div><div class="dk-k">Burned</div><b>' + nf(burn) + '</b></div>' +
-    '<div><div class="dk-k">Gym</div><b>' + gymN + '</b></div></div>' +
-    '<div class="dk-legend" style="margin:12px 0 0"><span><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i>Logged (darker = closer to goal)</span><span><i style="background:rgba(255,79,31,0.55)"></i>Over by 10%+</span><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div>';
-  return '<div class="card dk-card" style="margin-top:4px">' + nav + h + stats + '</div>';
+  var first = new Date(S.cal + '-01T12:00:00');
+  var nav = '<div class="nav"><button onclick="moveMonth(-1)" aria-label="Previous month">‹</button><b>' + first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</b><button onclick="moveMonth(1)" aria-label="Next month">›</button></div>';
+  return '<div class="card dk-card cal-card" style="margin-top:4px">' + nav + calGridHtml('deskPick', 'food') + calLegendHtml() + calMonthSumHtml('food') + '</div>';
 }
 
 /* ---------- Weight ---------- */

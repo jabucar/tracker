@@ -7,17 +7,17 @@ function syncTabs(){$('tb-today').className=S.tab==='today'?'on':'';$('tb-cal').
  *
  * @param {string} t - Tab identifier: 'today', 'cal', or 'gym'
  */
-async function setTab(t){if(t===S.tab)return;S.tab=t;syncTabs();if(t==='cal'){S.view=today();S.cal=today().slice(0,7);await loadMonth(S.cal)}render();var a=$('app');a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade')}
+async function setTab(t){if(t===S.tab)return;S.tab=t;syncTabs();if(t==='cal'){S.view=today();S.cal=today().slice(0,7);S.wk=null;await loadMonth(S.cal)}render();var a=$('app');a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade')}
 
 /** Navigates the calendar month by an offset (+1 or -1), loads that month's data,
  * and re-renders.
  *
  * @param {number} n - Month offset (-1 previous, +1 next)
  */
-async function moveMonth(n){var y=+S.cal.slice(0,4),m=+S.cal.slice(5,7)-1+n;var d=new Date(y,m,1);S.cal=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);await loadMonth(S.cal);render()}
+async function moveMonth(n){var y=+S.cal.slice(0,4),m=+S.cal.slice(5,7)-1+n;var d=new Date(y,m,1);S.cal=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);var t=today(),f=S.view.slice(0,7)===S.cal?S.view:S.cal===t.slice(0,7)?t:S.cal+'-01';S.wk=getWeekMonday(f);await loadMonth(S.cal);render()}
 
 /** Selects a specific date to view. Sets S.view and re-renders. */
-function pickDay(d){S.view=d;render()}
+function pickDay(d){S.view=d;S.wk=getWeekMonday(d);var m=d.slice(0,7);if(m!==S.cal){S.cal=m;if(!S.months[m]){loadMonth(m).then(render);return}}render()}
 
 /** Deletes a meal entry at index i for a given date, then re-renders. */
 async function delEntry(date,i){var l=dayList(date).slice();l.splice(i,1);await setDay(date,l);render()}
