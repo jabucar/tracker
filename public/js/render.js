@@ -24,12 +24,26 @@ function entryHtml(list, date) {
 }
 
 // CALORIE CALCULATIONS
-/** Estimates gym burn based on alternate day pattern */
+/** Current body weight for burn estimates: smoothed trend weight, or the default. */
+function burnBodyW() {
+  try { var tr = pfTrend(pfEntries()); if (tr.length) return tr[tr.length - 1].t; } catch (e) { }
+  return GYM_DEFAULT_KG;
+}
+/** Estimated kcal for one gym session (see GYM_MET in core.js), rounded to 5. */
+function gymEstimateKcal() {
+  var sets = typeof gymSetCount === 'function' ? gymSetCount() : 32;
+  var hours = (GYM_WARMUP_MIN + sets * GYM_MIN_PER_SET) / 60;
+  return Math.round((GYM_MET - 1) * burnBodyW() * hours / 5) * 5;
+}
+/** Gym calories for a date. From GYM_LOG_START only logged workouts count; the burn
+ * saved when it was logged is used, so later plan or weight changes don't rewrite history. */
 function getGymBurnForDate(dateStr) {
   if (dateStr > today()) return 0;
-  // v1.33: from GYM_LOG_START on, a workout counts only once it is logged
-  if (dateStr >= GYM_LOG_START) return (S.gymLog && S.gymLog[dateStr]) ? FBEOD_CAL : 0;
-  return isScheduledWorkout(dateStr) ? FBEOD_CAL : 0;
+  if (dateStr >= GYM_LOG_START) {
+    var lg = S.gymLog && S.gymLog[dateStr];
+    return lg ? (lg.kcal != null ? lg.kcal : gymEstimateKcal()) : 0;
+  }
+  return isScheduledWorkout(dateStr) ? gymEstimateKcal() : 0;
 }
 
 /** True on days of the every-other-day plan (anchor 2026-10-30 is a workout day). */
@@ -43,17 +57,64 @@ function isScheduledWorkout(dateStr) {
   return diffDays % 2 === 0;
 }
 
-/** Gets total active calories burned (steps + gym) for a date */
-function getBurned(date) {
+/** Active calories sent by the iPhone Shortcut (steps / activity) for a date. */
+function getActivityBurn(date) {
   var act = S.activity && S.activity[date];
-  var actCal = 0;
-  if (act) {
-    var raw = (act.cal != null) ? act.cal : (typeof act === 'number' ? act : 0);
-    // Handle potential raw step counts or large values
-    if (raw > 15000) raw = Math.round(raw / 100);
-    actCal = Math.round(raw);
-  }
-  return actCal + getGymBurnForDate(date);
+  if (!act) return 0;
+  var raw = (act.cal != null) ? act.cal : (typeof act === 'number' ? act : 0);
+  // Handle wrongly formatted values (e.g. 45000 meaning 450 kcal)
+  if (raw > 15000) raw = Math.round(raw / 100);
+  return Math.round(raw) || 0;
+}
+/** Burned calories the user added by hand (e.g. swimming tracked on a watch). */
+function getExtraBurnList(date) { return (S.extraBurn && S.extraBurn[date]) || []; }
+function getExtraBurn(date) { return getExtraBurnList(date).reduce(function (a, e) { return a + (+e.c || 0); }, 0); }
+
+/** Gets total active calories burned (steps + logged gym + added by hand) for a date */
+function getBurned(date) {
+  return getActivityBurn(date) + getGymBurnForDate(date) + getExtraBurn(date);
+}
+
+/** The "Burned" list under Meals: steps, logged workout, added activities + Add button. */
+function burnListHtml(date) {
+  var rows = '', a = getActivityBurn(date), gy = getGymBurnForDate(date), dq = qa(date);
+  if (a) rows += '<div class="item"><div class="t"><div>Steps &amp; activity</div><div>' + r(a) + ' kcal · from iPhone</div></div></div>';
+  if (gy) rows += '<div class="item"><div class="t"><div>Workout</div><div>' + r(gy) + ' kcal · ' + (date >= GYM_LOG_START ? 'logged in Gym' : 'planned day') + '</div></div></div>';
+  rows += getExtraBurnList(date).map(function (e, i) {
+    return '<div class="item"><div class="t"><div>' + esc(e.n || 'Activity') + syncMark('xb') + '</div><div>' + r(e.c) + ' kcal · added by you</div></div><button class="x" onclick="delBurn(\'' + dq + '\',' + i + ')" aria-label="Remove">✕</button></div>';
+  }).join('');
+  if (!rows) rows = '<div class="burn-empty">Nothing burned yet</div>';
+  var add = date <= today() ? '<button class="burn-add" onclick="openBurn(\'' + dq + '\')">+ Add burned calories</button>' : '';
+  return '<div class="sec">Burned</div><div class="card list">' + rows + add + '</div>';
+}
+
+var BURN_PRESETS = ['Swimming', 'Running', 'Cycling', 'Football', 'Walk'];
+/** Sheet for adding burned calories by hand (phone and desktop). */
+function openBurn(date) {
+  date = date || today();
+  var chips = BURN_PRESETS.map(function (n) { return '<button onclick="$(\'xbn\').value=\'' + n + '\';$(\'xbc\').focus()">' + n + '</button>'; }).join('');
+  $('modal').innerHTML = '<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh">' +
+    '<div class="seg" style="margin-bottom:16px"><span style="flex:1;text-align:center;font-weight:700;font-size:16px">Add burned calories</span></div>' +
+    '<label>Activity</label><input id="xbn" placeholder="e.g. Swimming" maxlength="40"><div class="chips" style="flex-wrap:wrap;margin:0 0 14px">' + chips + '</div>' +
+    '<label>Calories burned (kcal)</label><input type="number" inputmode="numeric" id="xbc" placeholder="e.g. 350" min="1" max="3000">' +
+    '<div class="burn-hint">Use the <b>active</b> calories from your watch, not total. If your watch already sends this activity through the iPhone Shortcut, it is in "Steps &amp; activity", so don\'t add it twice.</div>' +
+    '<div id="xberr" class="burn-err"></div>' +
+    '<button class="btn" onclick="saveBurn(\'' + qa(date) + '\')">Add' + (date === today() ? '' : ' to ' + fmtDate(date)) + '</button>' +
+    '<button class="btn g2" style="margin-top:8px" onclick="closeSheet()">Cancel</button>' +
+  '</div></div>';
+  S.sheet = { mode: 'burn' };
+}
+function saveBurn(date) {
+  var n = String($('xbn').value || '').trim() || 'Activity', c = Math.round(num($('xbc').value));
+  if (!(c > 0 && c <= 3000)) { $('xberr').textContent = 'Enter calories between 1 and 3000.'; return; }
+  if (!S.extraBurn) S.extraBurn = {};
+  (S.extraBurn[date] = S.extraBurn[date] || []).push({ n: n.slice(0, 40), c: c, t: Date.now() });
+  saveGym('xb'); closeSheet(); render();
+}
+function delBurn(date, i) {
+  var l = getExtraBurnList(date); l.splice(i, 1);
+  if (!l.length) delete S.extraBurn[date];
+  saveGym('xb'); render();
 }
 
 // INTERACTIVE UI ACTIONS
@@ -72,7 +133,7 @@ function toggleRingsMerge(e) {
 /** Toggles whether burned calories are subtracted from total in trends */
 function toggleBurnedCal() {
   S.includeBurned = !S.includeBurned;
-  try { localStorage.setItem('cal_include_burned', S.includeBurned ? '1' : '0'); } catch (e) { }
+  try { localStorage.setItem('cal_include_burned2', S.includeBurned ? '1' : '0'); } catch (e) { }
   render();
 }
 
@@ -131,7 +192,7 @@ function summary(date){
     '<div class="eg" style="gap:20px;font-size:12px;margin-bottom:14px"><span>Eaten <b>'+r(t.c)+'</b></span><span>Burned <b style="color:#fa114f">'+r(burned)+'</b></span><span>Net <b style="color:'+(netCalories<=g.c?'var(--acc)':'#ff453a')+'">'+netCalories+'</b></span><span>Goal <b>'+g.c+'</b></span></div>'+
     '<div class="macros">'+mc('Protein',t.p,g.p,'var(--p)')+mc('Carbs',t.cb,g.cb,'var(--c)')+mc('Fat',t.f,g.f,'var(--f)')+'</div></div>'+
 
-    '<div class="sec">Meals</div><div class="card list">'+entryHtml(list,date)+'</div>';
+    '<div class="sec">Meals</div><div class="card list">'+entryHtml(list,date)+'</div>'+burnListHtml(date);
 }
 // RENDER
 /** Main render function — single source of truth for building the UI from state S.

@@ -182,7 +182,7 @@ async function setDay(date, list, mark) {
 function applyData(v, mk) {
   var m = v.meals, g = v.gym, w = v.weight, gl = v.goals, act = v.steps, month = v['m_' + mk];
   S.meals = (m && m.list) || [];
-  S.gym = (g && g.w) || {}; S.gymHistory = (g && g.h) || {}; S.gymLog = (g && g.log) || {};
+  S.gym = (g && g.w) || {}; S.gymHistory = (g && g.h) || {}; S.gymLog = (g && g.log) || {}; S.extraBurn = (g && g.x) || {};
   GYM = (g && Array.isArray(g.plan)) ? g.plan.map(function (e) { return [e[0], e[1], e[2], e[3] || gkey(e[0])]; }) : gymDefaultPlan();
   migrateGymAliases();
   S.weightHistory = (w && w.history) || []; S.height = (w && w.height) || '';
