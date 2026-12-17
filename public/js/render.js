@@ -217,6 +217,7 @@ function render(){
     h='<div class="sub">'+fmtDate(today())+'</div><h1>Today</h1>';
     h+='<div class="goals-edit"><span>Goal: '+g.c+' kcal · P '+g.p+'g · C '+g.cb+'g · F '+g.f+'g'+syncMark('goals')+'</span><button onclick="openGoals()">Edit</button></div>';
     h+=summary(today());
+    h+=goodDayHtml(today());
     h+=weekStripHtml();
     h+='<div class="today-version">Tracker ' + CURRENT_VERSION + (window.innerWidth>=700||viewPref()==='mobile'?' · <a href="#" onclick="setView(\'desk\');return false">Desktop layout</a>':'') + '</div>';
     h+='<button class="fab" onclick="openSheet()" aria-label="Add meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>';
@@ -234,12 +235,12 @@ function render(){
       if(has){var c=tot(mData[ds]).c;
       if(S.includeBurned){ c = Math.max(0, c - getBurned(ds)); }
       var q=Math.min(1,c/S.goals.c);st=' style="background:color-mix(in srgb,var(--acc) '+Math.round(22+50*q)+'%,transparent)"'}
-      h+='<button class="'+(ds===td?'td ':'')+(ds===S.view?'sel ':'')+(S.gymLog&&S.gymLog[ds]?'gl':'')+'"'+st+' onclick="pickDay(\''+ds+'\')"'+(S.gymLog&&S.gymLog[ds]?' title="Workout logged"':'')+'>'+d+'</button>';
+      h+='<button class="'+(ds===td?'td ':'')+(ds===S.view?'sel ':'')+(S.gymLog&&S.gymLog[ds]?'gl ':'')+(isGoodDay(ds)?'gd':'')+'"'+st+' onclick="pickDay(\''+ds+'\')"'+(S.gymLog&&S.gymLog[ds]?' title="Workout logged"':'')+'>'+d+'</button>';
     }
-    h+='</div><div class="cal-legend"><span><i class="gl-dot"></i>Workout logged</span></div></div>';
+    h+='</div><div class="cal-legend"><span><i class="gl-dot"></i>Workout logged</span><span><i class="gd-dot"></i>Good day</span></div></div>';
     h+=calorieChartHtml();
     h+=statsHtml();
-    h+='<div class="sec" style="margin-top:6px">'+fmtDate(S.view)+'</div>'+summary(S.view);
+    h+='<div class="sec" style="margin-top:6px">'+fmtDate(S.view)+'</div>'+summary(S.view)+goodDayHtml(S.view);
   }
   $('app').innerHTML=h;syncTabs();
   void $('app').offsetWidth;
@@ -256,12 +257,12 @@ function weekStripHtml(){
     var d=pfAddDays(mon,i),l=dayList(d),c=l.length?tot(l).c:0,fut=d>td;
     if(l.length&&d!==td){sum+=c;n++}
     var pc=Math.min(100,g?c/g*100:0),col=c>g*1.1?'#ff9f0a':'var(--acc)';
-    cols+='<button class="wk-d'+(d===td?' td':'')+(fut?' fut':'')+(S.gymLog&&S.gymLog[d]?' gl':'')+'" onclick="openCalDay(\''+d+'\')"><div class="wk-v">'+(l.length?(c>=1000?(Math.round(c/100)/10)+'k':r(c)):'')+'</div><div class="wk-b"><i style="height:'+pc+'%;background:'+col+'"></i></div><div class="wk-n">'+names[i]+'</div></button>';
+    cols+='<button class="wk-d'+(d===td?' td':'')+(fut?' fut':'')+(S.gymLog&&S.gymLog[d]?' gl':'')+(isGoodDay(d)?' gd':'')+'" onclick="openCalDay(\''+d+'\')"><div class="wk-v">'+(l.length?(c>=1000?(Math.round(c/100)/10)+'k':r(c)):'')+'</div><div class="wk-b"><i style="height:'+pc+'%;background:'+col+'"></i></div><div class="wk-n">'+names[i]+'</div></button>';
   }
   var avg=n?r(sum/n):null;
   return '<div class="sec">This week</div><div class="card wk">'+
     '<div class="wk-h"><span>'+(avg==null?'No finished days logged yet':'Avg <b>'+avg+'</b> kcal/day')+'</span>'+(avg==null?'':'<span style="color:'+(avg>g*1.1?'#ff9f0a':avg<g*0.9?'var(--mut)':'var(--acc)')+'">'+(avg>g?'+':'')+(avg-g)+' vs goal</span>')+'</div>'+
-    '<div class="wk-row">'+cols+'</div><div class="wk-f">Bar full = daily goal · <span class="gl-txt">blue outline = workout logged</span> · tap a day to open it</div></div>';
+    '<div class="wk-row">'+cols+'</div><div class="wk-f">Bar full = daily goal · <span class="gl-txt">blue outline = workout logged</span> · <span class="gd-txt">gold dot = good day</span> · tap a day to open it</div></div>';
 }
 /** Opens the Calendar tab on a given day. */
 async function openCalDay(d){S.tab='cal';S.view=d;S.cal=d.slice(0,7);if(!S.months[S.cal])await loadMonth(S.cal);syncTabs();render();window.scrollTo(0,0)}

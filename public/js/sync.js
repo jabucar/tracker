@@ -190,9 +190,10 @@ function applyData(v, mk) {
   S.activity = (act && act.days) || {};
   S.months[mk] = (month && month.days) || {};
   S.profile = normProfile(v.profile); applyProfileTheme();
+  S.habits = (v.habits && typeof v.habits === 'object') ? v.habits : {};   // v1.35 good day, water, shopping, waist (guide.js)
 }
 
-function baseKeys(mk) { return ['meals', 'gym', 'weight', 'goals', 'steps', 'm_' + mk, 'profile']; }
+function baseKeys(mk) { return ['meals', 'gym', 'weight', 'goals', 'steps', 'm_' + mk, 'profile', 'habits']; }
 
 /** Instantly fills state from localStorage so the first screen renders without waiting for the network. */
 function loadCachedAll() {

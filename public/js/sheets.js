@@ -42,6 +42,7 @@ function formHtml(saveOnly){
   '<label>Calories (kcal)</label><input type="number" inputmode="decimal" id="fc" value="'+v.c+'">'+
   '<div class="g"><div><label>Protein (g)</label><input type="number" inputmode="decimal" id="fp" value="'+v.p+'"></div><div><label>Carbs (g)</label><input type="number" inputmode="decimal" id="fb" value="'+v.cb+'"></div></div>'+
   '<label>Fat (g)</label><input type="number" inputmode="decimal" id="ff" value="'+v.f+'">'+
+  fibreFieldHtml(v)+(saveOnly?'':hiddenCalHint())+
   (saveOnly?'':'<label class="chk"><input type="checkbox" id="fs"> Also save as a meal for later</label>')+
   '<button class="btn" onclick="submitForm('+(saveOnly?'true':'false')+')">'+(saveOnly?'Save meal':'Add to today')+'</button>';
 }
@@ -61,7 +62,7 @@ function drawSheet(){
   else if(m==='new')h+=formHtml(true)+'<button class="btn g2" onclick="setMode(\'meals\')">Back</button>';
   else{
     h+=S.meals.length?S.meals.map(function(e,i){return '<div class="item"><div class="t"><div>'+esc(e.n)+(e.id?syncMark('meal:'+e.id):'')+'</div><div>'+r(e.c)+' kcal · P '+e.p+' · C '+e.cb+' · F '+e.f+'</div></div><button class="add" onclick="useMeal('+i+')">Add</button><button class="x" onclick="delMeal('+i+')">✕</button></div>'}).join(''):'<div class="empty">No saved meals yet</div>';
-    h+='<button class="btn" onclick="setMode(\'new\')">+ Create new meal</button>';
+    h+='<button class="btn" onclick="setMode(\'new\')">+ Create new meal</button>'+guideMealsHtml();
   }
   var o=document.querySelector('.ov'),sh=$('sh');
   if(o&&!o.classList.contains('out')&&sh){sh.innerHTML=h;sh.classList.remove('fx');void sh.offsetWidth}
@@ -76,7 +77,9 @@ function readForm(){
   var n=$('fn').value.trim(),c=num($('fc').value),p=num($('fp').value),b=num($('fb').value),f=num($('ff').value);
   if(!n)n='Quick add';
   if(!c&&!p&&!b&&!f){$('fc').focus();return null}
-  return {id:uid(),n:n,c:c,p:p,cb:b,f:f};
+  var e={id:uid(),n:n,c:c,p:p,cb:b,f:f};
+  if($('ffi')&&num($('ffi').value))e.fi=num($('ffi').value); // fibre (desktop only, v1.35)
+  return e;
 }
 /** Submits the meal form: optionally saves to "My meals", optionally adds to today's log,
  * then closes the sheet and re-renders.
